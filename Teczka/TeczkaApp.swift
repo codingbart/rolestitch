@@ -28,9 +28,20 @@ struct TeczkaApp: App {
 
 private struct AccountRoot: View {
     @Environment(Clerk.self) private var clerk: Clerk?
+    @AppStorage(OnboardingView.completedKey) private var onboarded = false
+
     var body: some View {
-        RoleStitchTabs(userID: clerk?.user?.id)
-            .id(clerk?.user?.id)
+        ZStack {
+            if onboarded {
+                RoleStitchTabs(userID: clerk?.user?.id)
+                    .id(clerk?.user?.id)
+                    .transition(.opacity)
+            } else {
+                OnboardingView()
+                    .transition(.opacity)
+            }
+        }
+        .animation(.default, value: onboarded)
     }
 }
 

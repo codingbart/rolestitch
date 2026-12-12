@@ -1,0 +1,292 @@
+import ClerkKit
+import SwiftUI
+
+struct OnboardingView: View {
+    static let completedKey = "onboarding.completed"
+
+    @Environment(Clerk.self) private var clerk: Clerk?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(Self.completedKey) private var completed = false
+    @State private var step = Step.welcome
+    @State private var forward = true
+    @State private var specialties: Set<JobSpecialty>
+    @State private var region: JobRegion
+    @ScaledMetric(relativeTo: .headline) private var optionWidth = 150
+    @AccessibilityFocusState private var titleFocused: Bool
+
+    private enum Step: Int, CaseIterable {
+        case welcome, specialties, region
+    }
+
+    init() {
+        // Start from filters picked before onboarding existed.
+        let defaults = UserDefaults.standard
+        let stored = defaults.stringArray(forKey: JobSpecialty.storageKey) ?? []
+        _specialties = State(initialValue: Set(stored.compactMap(JobSpecialty.init(rawValue:))))
+        _region = State(initialValue: defaults.string(forKey: JobRegion.storageKey)
+            .flatMap(JobRegion.init(rawValue:)) ?? .all)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                Group {
+                    switch step {
+                    case .welcome: welcome
+                    case .specialties: specialtyPicker
+                    case .region: regionPicker
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 22)
+                .padding(.top, 20)
+                .padding(.bottom, 24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .id(step)
+            .transition(reduceMotion ? .opacity : .push(from: forward ? .trailing : .leading))
+        }
+        .safeAreaInset(edge: .bottom) { actions }
+        // The bottom button outlives each step, so VoiceOver would stay on it.
+        .onChange(of: step) { titleFocused = true }
+        .background(Palette.canvas.ignoresSafeArea())
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            if step != .welcome {
+                Button {
+                    move(to: step.rawValue - 1)
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+            }
+            HStack(spacing: 6) {
+                ForEach(Step.allCases, id: \.self) { item in
+                    Capsule()
+                        .fill(item.rawValue <= step.rawValue ? Palette.lime : Color.white.opacity(0.3))
+                        .frame(width: item == step ? 28 : 12, height: 6)
+                }
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+            Spacer()
+            Button {
+                finish(saving: false)
+            } label: {
+                Text("Skip")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+                .accessibilityHint("Opens the job list without changing filters.")
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.secondary)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 22)
+        .frame(minHeight: 52)
+    }
+
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            Image("RoleStitchMark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 88, height: 88)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .accessibilityHidden(true)
+
+            title("Find the role.\nStitch the resume.",
+                  subtitle: "RoleStitch pairs live tech jobs with a resume built for each one.")
+
+            VStack(alignment: .leading, spacing: 18) {
+                feature("briefcase", "Live tech jobs",
+                        "Openings from Poland and abroad in one feed.")
+                feature("sparkles", "AI Match",
+                        "See which requirements your profile supports, with the evidence.")
+                feature("person.text.rectangle", "A resume per job",
+                        "Generate a tailored version and export it as JSON Resume.")
+            }
+        }
+    }
+
+    private var specialtyPicker: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            title("What do you do?",
+                  subtitle: "Pick any that fit. Leave it empty to see every specialty.")
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: optionWidth), spacing: 10)], spacing: 10) {
+                ForEach(JobSpecialty.allCases, id: \.self) { specialty in
+                    let selected = specialties.contains(specialty)
+                    Button {
+                        if selected {
+                            specialties.remove(specialty)
+                        } else {
+                            specialties.insert(specialty)
+                        }
+                    } label: {
+                        option(selected: selected, multiple: true) {
+                            Text(specialty.rawValue).font(.headline)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    private var regionPicker: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            title("Where do you want to work?",
+                  subtitle: "You can change this anytime above the job list.")
+
+            VStack(spacing: 10) {
+                ForEach(JobRegion.allCases, id: \.self) { item in
+                    let selected = region == item
+                    Button {
+                        region = item
+                    } label: {
+                        option(selected: selected, multiple: false) {
+                            Image(systemName: item.symbol)
+                                .font(.title3)
+                                .frame(width: 30)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.rawValue).font(.headline)
+                                Text(item.summary)
+                                    .font(.subheadline)
+                                    .opacity(0.75)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+
+            if clerk != nil && clerk?.user == nil {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("AI tools need an account", systemImage: "sparkles")
+                        .font(.headline)
+                        .foregroundStyle(Palette.lime)
+                    Text("Sign in now or later to use AI Match and tailored resumes. Browsing jobs works without an account.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    AccountControl().buttonStyle(.glass)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+                .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22))
+            }
+        }
+    }
+
+    private var actions: some View {
+        Button {
+            if step == .region {
+                finish(saving: true)
+            } else {
+                move(to: step.rawValue + 1)
+            }
+        } label: {
+            Text(step == .welcome ? "Get Started" : step == .region ? "Show Jobs" : "Continue")
+                .font(.headline)
+                .foregroundStyle(Palette.canvas)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(Palette.lime, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 22)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .background(Palette.canvas)
+    }
+
+    private func title(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($titleFocused)
+            Text(subtitle)
+                .font(.body)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func feature(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: symbol)
+                .foregroundStyle(Palette.lime)
+                .frame(width: 42, height: 42)
+                .background(Palette.panel, in: RoundedRectangle(cornerRadius: 13))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func option(
+        selected: Bool, multiple: Bool, @ViewBuilder content: () -> some View
+    ) -> some View {
+        HStack(spacing: 12) {
+            content()
+            Spacer(minLength: 4)
+            Image(systemName: selected
+                ? (multiple ? "checkmark.circle.fill" : "largecircle.fill.circle")
+                : "circle")
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .foregroundStyle(selected ? Palette.canvas : Color.primary)
+        .background(selected ? Palette.lime : Palette.panel, in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func move(to index: Int) {
+        guard let next = Step(rawValue: index) else { return }
+        forward = next.rawValue > step.rawValue
+        // Let the outgoing step pick up the new direction before it is removed.
+        Task { withAnimation(.snappy) { step = next } }
+    }
+
+    private func finish(saving: Bool) {
+        if saving {
+            let defaults = UserDefaults.standard
+            defaults.set(specialties.map(\.rawValue).sorted(), forKey: JobSpecialty.storageKey)
+            defaults.set(region.rawValue, forKey: JobRegion.storageKey)
+        }
+        completed = true
+    }
+}
+
+private extension JobRegion {
+    var symbol: String {
+        switch self {
+        case .all: "globe"
+        case .poland: "mappin.and.ellipse"
+        case .international: "airplane"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .all: "Roles in Poland and abroad"
+        case .poland: "Roles based in Poland"
+        case .international: "Roles outside Poland"
+        }
+    }
+}
