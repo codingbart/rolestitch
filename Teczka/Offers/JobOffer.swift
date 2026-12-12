@@ -1,6 +1,6 @@
 import Foundation
 
-struct JobOffer: Identifiable {
+struct JobOffer: Codable, Identifiable {
     let id: String
     let title: String
     let company: String
@@ -9,7 +9,13 @@ struct JobOffer: Identifiable {
     let description: String
     let requirements: [String]
     let symbol: String
-    let demoSuggestion: ResumeSuggestion?
+    var demoSelection: [String]? = nil
+    var originalURL: URL? = nil
+    var inPoland = false
+
+    var locationDetails: String {
+        [location, arrangement].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 }
 
 extension JobOffer {
@@ -23,11 +29,7 @@ extension JobOffer {
             description: "Join a team building a mobile travel planner. You’ll create SwiftUI screens and connect them to an API.",
             requirements: ["Swift and SwiftUI", "REST API integration", "Familiarity with Git"],
             symbol: "iphone",
-            demoSuggestion: ResumeSuggestion(
-                requirement: "REST API integration",
-                original: "I build mobile apps and connect them to backend services.",
-                proposed: "I build mobile apps and integrate them with REST APIs, including in my City Walk project."
-            )
+            demoSelection: ["projects.0", "skills.0.keywords.1", "skills.0.keywords.2"]
         ),
         .init(
             id: "mobile",
@@ -37,8 +39,7 @@ extension JobOffer {
             arrangement: "Remote",
             description: "Build features for a class booking app and improve how it handles unreliable connections.",
             requirements: ["Mobile app development", "Network error handling", "App testing"],
-            symbol: "rectangle.on.rectangle",
-            demoSuggestion: nil
+            symbol: "rectangle.on.rectangle"
         ),
         .init(
             id: "frontend",
@@ -48,8 +49,7 @@ extension JobOffer {
             arrangement: "Hybrid",
             description: "Build a booking management interface alongside a designer and the backend team.",
             requirements: ["TypeScript", "Interface accessibility", "REST API integration"],
-            symbol: "curlybraces",
-            demoSuggestion: nil
+            symbol: "curlybraces"
         ),
         .init(
             id: "qa",
@@ -59,8 +59,7 @@ extension JobOffer {
             arrangement: "Remote",
             description: "Plan and run tests for checkout flows on iOS and Android.",
             requirements: ["Manual testing", "Documenting regressions", "Familiarity with bug tracking tools"],
-            symbol: "checkmark.shield",
-            demoSuggestion: nil
+            symbol: "checkmark.shield"
         )
     ]
 }
