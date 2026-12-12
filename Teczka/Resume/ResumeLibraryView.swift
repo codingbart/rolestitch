@@ -3,7 +3,9 @@ import UniformTypeIdentifiers
 
 struct ResumeLibraryView: View {
     @Environment(TeczkaStore.self) private var store
+    @State private var editing = false
     @State private var importing = false
+    @State private var exporting = false
     @State private var confirmingRestore = false
     @State private var documentError: String?
 
@@ -13,18 +15,30 @@ struct ResumeLibraryView: View {
 
     var body: some View {
         List {
-            Section("Base Resume") {
-                if let resume = store.resume {
+            Section {
+                if let resume = personalResume {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(resume.name).font(.headline)
                         if let headline = resume.headline {
                             Text(headline).foregroundStyle(.secondary)
                         }
-                        if store.usesDemoResume {
-                            Text("Sample resume").font(.footnote).foregroundStyle(Palette.lime)
-                        }
                     }
                     .padding(.vertical, 5)
+                }
+                Button {
+                    editing = true
+                } label: {
+                    if personalResume == nil {
+                        Label("Create Resume", systemImage: "plus.circle")
+                    } else {
+                        Label("Edit Resume", systemImage: "pencil")
+                    }
+                }
+            } header: {
+                Text("Base Resume")
+            } footer: {
+                if personalResume == nil {
+                    Text("Add your details to build a resume you can reuse for different jobs.")
                 }
             }
 
@@ -33,6 +47,9 @@ struct ResumeLibraryView: View {
                     importing = true
                 }
                 if personalResume != nil {
+                    Button("Export JSON Resume", systemImage: "square.and.arrow.up") {
+                        exporting = true
+                    }
                     Button("Restore Sample Resume", systemImage: "arrow.counterclockwise") {
                         confirmingRestore = true
                     }
@@ -59,6 +76,9 @@ struct ResumeLibraryView: View {
         .scrollContentBackground(.hidden)
         .background(Palette.canvas.ignoresSafeArea())
         .navigationTitle("My Resume")
+        .sheet(isPresented: $editing) {
+            ResumeEditorView(document: personalResume)
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()
@@ -69,6 +89,16 @@ struct ResumeLibraryView: View {
                 documentError = error is ResumeDocument.ImportError
                     ? error.localizedDescription
                     : "Choose a valid JSON Resume file."
+            }
+        }
+        .fileExporter(
+            isPresented: $exporting,
+            document: personalResume.map { ResumeJSONFile(data: $0.data) },
+            contentType: .json,
+            defaultFilename: "resume"
+        ) { result in
+            if case .failure = result {
+                documentError = "Couldn’t export your resume. Try saving it to a different location."
             }
         }
         .confirmationDialog("Restore Sample Resume?", isPresented: $confirmingRestore, titleVisibility: .visible) {
