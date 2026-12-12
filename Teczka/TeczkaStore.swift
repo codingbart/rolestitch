@@ -5,7 +5,8 @@ import Observation
 @Observable
 final class TeczkaStore {
     private let defaults: UserDefaults
-    private var savedIDs: Set<String>
+    private let prefix: String
+    private(set) var savedJobs: [JobOffer]
     private var personalResume: ResumeDocument?
     private(set) var versions: [ResumeVersion]
 
@@ -14,13 +15,21 @@ final class TeczkaStore {
     var resume: ResumeDocument? { personalResume ?? bundledResume }
     var usesDemoResume: Bool { personalResume == nil && bundledResume != nil }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, userID: String? = nil) {
+        // Keep pre-account data in the guest namespace.
+        let prefix = userID.map { "account.\($0)." } ?? ""
+        self.prefix = prefix
         self.defaults = defaults
-        self.savedIDs = Set(defaults.stringArray(forKey: "savedOffers") ?? [])
-        self.personalResume = defaults.data(forKey: "baseResume").flatMap {
+        let previousIDs = Set(defaults.stringArray(forKey: prefix + "savedOffers") ?? [])
+        self.savedJobs = defaults.data(forKey: prefix + "savedJobs").flatMap {
+            (try? JSONDecoder().decode([JobOffer].self, from: $0))?.map { saved in
+                JobOffer.demoOffers.first { $0.id == saved.id } ?? saved
+            }
+        } ?? JobOffer.demoOffers.filter { previousIDs.contains($0.id) }
+        self.personalResume = defaults.data(forKey: prefix + "baseResume").flatMap {
             try? ResumeDocument(data: $0)
         }
-        self.versions = defaults.data(forKey: "resumeVersions").flatMap {
+        self.versions = defaults.data(forKey: prefix + "resumeVersions").flatMap {
             try? JSONDecoder().decode([ResumeVersion].self, from: $0)
         } ?? []
         self.bundledResume = Bundle.main.url(forResource: "DemoResume", withExtension: "json")
@@ -29,14 +38,18 @@ final class TeczkaStore {
     }
 
     func isSaved(_ offer: JobOffer) -> Bool {
-        savedIDs.contains(offer.id)
+        savedJobs.contains { $0.id == offer.id }
     }
 
     func toggleSaved(_ offer: JobOffer) {
-        if savedIDs.remove(offer.id) == nil {
-            savedIDs.insert(offer.id)
+        if let index = savedJobs.firstIndex(where: { $0.id == offer.id }) {
+            savedJobs.remove(at: index)
+        } else {
+            savedJobs.insert(offer, at: 0)
         }
-        defaults.set(savedIDs.sorted(), forKey: "savedOffers")
+        if let data = try? JSONEncoder().encode(savedJobs) {
+            defaults.set(data, forKey: prefix + "savedJobs")
+        }
     }
 
     func importResume(data: Data) throws {
@@ -44,12 +57,12 @@ final class TeczkaStore {
     }
 
     func saveResume(_ document: ResumeDocument) {
-        defaults.set(document.data, forKey: "baseResume")
+        defaults.set(document.data, forKey: prefix + "baseResume")
         personalResume = document
     }
 
     func restoreDemoResume() {
-        defaults.removeObject(forKey: "baseResume")
+        defaults.removeObject(forKey: prefix + "baseResume")
         personalResume = nil
     }
 
@@ -57,28 +70,17 @@ final class TeczkaStore {
         versions.first { $0.id == offer.id }
     }
 
-    func suggestion(for offer: JobOffer) -> ResumeSuggestion? {
-        guard usesDemoResume,
-              let suggestion = offer.demoSuggestion,
-              resume?.summary == suggestion.original
-        else { return nil }
-
-        return suggestion
-    }
-
-    func applySuggestion(for offer: JobOffer) throws -> ResumeVersion? {
-        guard let suggestion = suggestion(for: offer), let resume else { return nil }
-        let updatedResume = try resume.replacingSummary(with: suggestion.proposed)
+    func saveVersion(_ resume: ResumeDocument, for offer: JobOffer) throws -> ResumeVersion {
         let version = ResumeVersion(
             id: offer.id,
             title: offer.title,
             company: offer.company,
-            data: updatedResume.data
+            data: resume.data
         )
         var updatedVersions = versions.filter { $0.id != offer.id }
         updatedVersions.insert(version, at: 0)
         let serialized = try JSONEncoder().encode(updatedVersions)
-        defaults.set(serialized, forKey: "resumeVersions")
+        defaults.set(serialized, forKey: prefix + "resumeVersions")
         versions = updatedVersions
         return version
     }

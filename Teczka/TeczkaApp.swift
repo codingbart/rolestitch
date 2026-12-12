@@ -1,31 +1,58 @@
+import ClerkKit
+import ClerkKitUI
 import SwiftUI
 
 @main
 struct TeczkaApp: App {
-    @State private var store = TeczkaStore()
+    private let clerk: Clerk?
+
+    init() {
+        if let key = ClerkConfiguration.publishableKey {
+            Clerk.configure(publishableKey: key)
+            clerk = Clerk.shared
+        } else {
+            clerk = nil
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                Tab("Jobs", systemImage: "briefcase") {
-                    NavigationStack {
-                        OffersView()
-                    }
-                }
-                Tab("Saved", systemImage: "bookmark") {
-                    NavigationStack {
-                        OffersView(savedOnly: true)
-                    }
-                }
-                Tab("My Resume", systemImage: "person.text.rectangle") {
-                    NavigationStack {
-                        ResumeLibraryView()
-                    }
-                }
-            }
-            .environment(store)
-            .tint(Palette.lime)
-            .preferredColorScheme(.dark)
+            AccountRoot()
+                .environment(clerk)
+                .environment(\.clerkTheme, .roleStitch)
+                .tint(Palette.lime)
+                .preferredColorScheme(.dark)
         }
+    }
+}
+
+private struct AccountRoot: View {
+    @Environment(Clerk.self) private var clerk: Clerk?
+    var body: some View {
+        RoleStitchTabs(userID: clerk?.user?.id)
+            .id(clerk?.user?.id)
+    }
+}
+
+private struct RoleStitchTabs: View {
+    @State private var store: TeczkaStore
+
+    init(userID: String?) {
+        _store = State(initialValue: TeczkaStore(userID: userID))
+    }
+
+    var body: some View {
+        TabView {
+            Tab("Jobs", systemImage: "briefcase") {
+                NavigationStack { OffersView() }
+            }
+            Tab("Saved", systemImage: "bookmark") {
+                NavigationStack { OffersView(savedOnly: true) }
+            }
+            Tab("My Resume", systemImage: "person.text.rectangle") {
+                NavigationStack { ResumeLibraryView() }
+            }
+        }
+        .environment(store)
     }
 }

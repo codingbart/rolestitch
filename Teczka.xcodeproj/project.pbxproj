@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		200000000000000000000004 /* ClerkKit in Frameworks */ = {isa = PBXBuildFile; productRef = 200000000000000000000002 /* ClerkKit */; };
+		200000000000000000000005 /* ClerkKitUI in Frameworks */ = {isa = PBXBuildFile; productRef = 200000000000000000000003 /* ClerkKitUI */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		100000000000000000000005 /* Teczka.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Teczka.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +28,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				200000000000000000000004 /* ClerkKit in Frameworks */,
+				200000000000000000000005 /* ClerkKitUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -64,6 +71,10 @@
 				100000000000000000000003 /* Teczka */,
 			);
 			name = Teczka;
+			packageProductDependencies = (
+				200000000000000000000002 /* ClerkKit */,
+				200000000000000000000003 /* ClerkKitUI */,
+			);
 			productName = Teczka;
 			productReference = 100000000000000000000005 /* Teczka.app */;
 			productType = "com.apple.product-type.application";
@@ -84,6 +95,9 @@
 			);
 			mainGroup = 100000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				200000000000000000000001 /* XCRemoteSwiftPackageReference "clerk-ios" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 100000000000000000000004 /* Products */;
 			projectDirPath = "";
@@ -198,6 +212,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		200000000000000000000001 /* XCRemoteSwiftPackageReference "clerk-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/clerk/clerk-ios";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.8.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		200000000000000000000002 /* ClerkKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 200000000000000000000001 /* XCRemoteSwiftPackageReference "clerk-ios" */;
+			productName = ClerkKit;
+		};
+		200000000000000000000003 /* ClerkKitUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 200000000000000000000001 /* XCRemoteSwiftPackageReference "clerk-ios" */;
+			productName = ClerkKitUI;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 100000000000000000000001 /* Project object */;
 }
