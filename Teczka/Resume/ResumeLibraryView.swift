@@ -29,16 +29,16 @@ struct ResumeLibraryView: View {
                     editing = true
                 } label: {
                     if personalResume == nil {
-                        Label("Create Resume", systemImage: "plus.circle")
+                        Label("Create Career Profile", systemImage: "plus.circle")
                     } else {
-                        Label("Edit Resume", systemImage: "pencil")
+                        Label("Edit Career Profile", systemImage: "pencil")
                     }
                 }
             } header: {
-                Text("Base Resume")
+                Text("Career Profile")
             } footer: {
                 if personalResume == nil {
-                    Text("Add your details to build a resume you can reuse for different jobs.")
+                    Text("Add your experience once, then generate a resume for each job.")
                 }
             }
 
@@ -58,7 +58,7 @@ struct ResumeLibraryView: View {
 
             Section("Tailored Versions") {
                 if store.versions.isEmpty {
-                    Text("Saved versions appear here after you tailor a resume to a job.")
+                    Text("Saved resumes appear here after you generate one for a job.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(store.versions) { version in
@@ -76,6 +76,7 @@ struct ResumeLibraryView: View {
         .scrollContentBackground(.hidden)
         .background(Palette.canvas.ignoresSafeArea())
         .navigationTitle("My Resume")
+        .toolbar { AccountControl() }
         .sheet(isPresented: $editing) {
             ResumeEditorView(document: personalResume)
         }
@@ -102,11 +103,11 @@ struct ResumeLibraryView: View {
             }
         }
         .confirmationDialog("Restore Sample Resume?", isPresented: $confirmingRestore, titleVisibility: .visible) {
-            Button("Replace My Base Resume", role: .destructive) {
+            Button("Replace My Career Profile", role: .destructive) {
                 store.restoreDemoResume()
             }
         } message: {
-            Text("This replaces your base resume with sample data. Your tailored versions stay in the app.")
+            Text("This replaces your career profile with sample data. Your saved resumes stay in the app.")
         }
         .alert("Resume File", isPresented: Binding(
             get: { documentError != nil },

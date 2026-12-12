@@ -24,18 +24,6 @@ struct ResumeDocument {
         fields["basics"] as? [String: Any] ?? [:]
     }
 
-    func replacingSummary(with summary: String) throws -> Self {
-        var updatedBasics = basics
-        updatedBasics["summary"] = summary
-        var updatedFields = fields
-        updatedFields["basics"] = updatedBasics
-        let updatedData = try JSONSerialization.data(
-            withJSONObject: updatedFields,
-            options: [.prettyPrinted, .sortedKeys]
-        )
-        return try Self(data: updatedData)
-    }
-
     enum ImportError: LocalizedError {
         case missingName
 
@@ -43,12 +31,6 @@ struct ResumeDocument {
             "Enter a full name. In a JSON Resume file, it goes in basics.name."
         }
     }
-}
-
-struct ResumeSuggestion {
-    let requirement: String
-    let original: String
-    let proposed: String
 }
 
 struct ResumeVersion: Codable, Identifiable, Hashable {

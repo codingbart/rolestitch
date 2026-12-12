@@ -14,15 +14,7 @@ struct ResumeVersionView: View {
                         Text(version.title).font(.title.bold())
                         Text(version.company).foregroundStyle(.secondary)
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(resume.name).font(.headline)
-                        if let summary = resume.summary {
-                            Text(summary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
-                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 18))
+                    ResumePreview(document: resume)
 
                     Button("Export JSON Resume", systemImage: "square.and.arrow.up") {
                         exporting = true

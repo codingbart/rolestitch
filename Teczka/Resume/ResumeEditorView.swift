@@ -6,10 +6,12 @@ struct ResumeEditorView: View {
     @State private var draft: ResumeDraft
     @State private var savingFailed = false
     private let isEditing: Bool
+    private let onSave: ((ResumeDocument) -> Void)?
 
-    init(document: ResumeDocument?) {
+    init(document: ResumeDocument?, onSave: ((ResumeDocument) -> Void)? = nil) {
         _draft = State(initialValue: ResumeDraft(document: document))
         isEditing = document != nil
+        self.onSave = onSave
     }
 
     var body: some View {
@@ -35,7 +37,7 @@ struct ResumeEditorView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Palette.canvas.ignoresSafeArea())
-            .navigationTitle(isEditing ? "Edit Resume" : "Create Resume")
+            .navigationTitle(onSave != nil ? "Edit Resume" : (isEditing ? "Edit Career Profile" : "Create Career Profile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -55,7 +57,12 @@ struct ResumeEditorView: View {
 
     private func saveResume() {
         do {
-            try store.saveResume(draft.makeDocument())
+            let document = try draft.makeDocument()
+            if let onSave {
+                onSave(document)
+            } else {
+                store.saveResume(document)
+            }
             dismiss()
         } catch {
             savingFailed = true
