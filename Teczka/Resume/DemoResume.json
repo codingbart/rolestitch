@@ -1,0 +1,20 @@
+{
+  "basics": {
+    "name": "Ola Nowak",
+    "label": "Junior iOS Developer",
+    "summary": "I build mobile apps and connect them to backend services."
+  },
+  "skills": [
+    {
+      "name": "iOS",
+      "keywords": ["Swift", "SwiftUI", "URLSession", "Git"]
+    }
+  ],
+  "projects": [
+    {
+      "name": "City Walk",
+      "description": "An app for discovering walking routes. It fetches data from a REST API using URLSession.",
+      "keywords": ["SwiftUI", "REST API", "URLSession"]
+    }
+  ]
+}
