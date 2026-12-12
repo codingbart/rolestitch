@@ -1,0 +1,84 @@
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+
+test("database pages preserve successful boards across failures and expire closed jobs", {
+  skip: !process.env.TEST_DATABASE_URL,
+}, async t => {
+  const url = new URL(process.env.TEST_DATABASE_URL);
+  assert.equal(url.hostname, "127.0.0.1");
+  assert.equal(url.pathname, "/rolestitch_test");
+  process.env.DATABASE_URL = url.href;
+  const { db, orm, listJobs, lookupJob } = await import("../src/database.ts");
+  const { syncJobs } = await import("../src/sync.ts");
+  t.after(() => db.end());
+  await migrate(orm, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)), migrationsSchema: "rolestitch" });
+  let outage = false;
+  let closed = false;
+  let malformed = false;
+  let edited = false;
+  t.mock.method(globalThis, "fetch", async url => {
+    if (url.includes("lever.co")) return Response.json([]);
+    if (!url.includes("/boxinc/")) return Response.json({ jobs: [] });
+    if (outage) return new Response(null, { status: 503 });
+    if (malformed) return Response.json({ jobs: [{ id: 1 }] });
+    return Response.json({ jobs: closed ? [] : [1, 2, 3].map(id => ({
+      id, title: id === 3 ? "Backend Engineer" : "Frontend Engineer",
+      absolute_url: "https://example.org/" + id, content: edited && id === 1 ? "Updated posting" : "Fictional posting",
+      location: { name: "Kraków" }, updated_at: "2026-01-01",
+    })) });
+  });
+  const params = new URLSearchParams("region=poland&q=krakow&specialty=Frontend&limit=1");
+  await syncJobs();
+  const first = await listJobs(params);
+  assert.equal(first.total, 2);
+  assert.equal(first.jobs.length, 1);
+  assert.equal(first.partial, false);
+  assert.equal((await lookupJob(first.jobs[0].id)).description, "Fictional posting");
+  const records = () => db`select id, public_id, created_at, updated_at, last_seen_at, is_active
+    from rolestitch.jobs where board = 'boxinc' and source = 'greenhouse' order by public_id`;
+  const initial = await records();
+  assert.match(initial[0].id, /^[0-9a-f-]{36}$/);
+  assert.equal(first.jobs[0].id, initial[0].public_id);
+  await syncJobs();
+  const unchanged = await records();
+  assert.equal(unchanged[0].updated_at, initial[0].updated_at);
+  assert.ok(unchanged[0].last_seen_at > initial[0].last_seen_at);
+  edited = true;
+  await syncJobs();
+  const updated = await records();
+  assert.equal(updated[0].id, initial[0].id);
+  assert.equal(updated[0].created_at, initial[0].created_at);
+  assert.ok(updated[0].updated_at > initial[0].updated_at);
+  assert.equal(updated[1].updated_at, initial[1].updated_at);
+  assert.equal((await lookupJob(first.jobs[0].id)).description, "Updated posting");
+  assert.equal((await listJobs(new URLSearchParams({ q: "%" }))).total, 0);
+  malformed = true;
+  await syncJobs();
+  assert.deepEqual(await records(), updated);
+  malformed = false;
+  outage = true;
+  await syncJobs();
+  params.set("cursor", first.nextCursor);
+  const second = await listJobs(params);
+  assert.equal(second.total, 2);
+  assert.equal(second.partial, true);
+  assert.notEqual(first.jobs[0].id, second.jobs[0].id);
+  assert.equal(second.nextCursor, null);
+  assert.deepEqual(await records(), updated);
+  outage = false;
+  closed = true;
+  await syncJobs();
+  assert.equal((await listJobs(params)).total, 0);
+  const archived = await records();
+  assert.equal(archived[0].is_active, false);
+  assert.equal(archived[0].last_seen_at, updated[0].last_seen_at);
+  assert.equal((await lookupJob(first.jobs[0].id)).isActive, false);
+  closed = false;
+  await syncJobs();
+  const restored = await records();
+  assert.equal(restored[0].id, initial[0].id);
+  assert.equal(restored[0].is_active, true);
+  assert.equal(restored.length, 3);
+});

@@ -1,3 +1,7 @@
 .DS_Store
 DerivedData/
 xcuserdata/
+
+node_modules/
+.env
+.env.*

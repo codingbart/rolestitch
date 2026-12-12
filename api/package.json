@@ -1,0 +1,31 @@
+{
+  "name": "rolestitch-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.supabase --env-file-if-exists=.env.clerk src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "migrate": "node --env-file-if-exists=.env.supabase src/migrate.ts",
+    "sync": "node --env-file-if-exists=.env.supabase src/sync.ts",
+    "start:local": "node --env-file=.env --env-file-if-exists=.env.clerk src/server.ts",
+    "test": "node --test test/*.mjs",
+    "generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@clerk/backend": "^3.39.0",
+    "drizzle-orm": "^0.45.4",
+    "entities": "^9.0.0",
+    "html-to-text": "^10.0.1",
+    "postgres": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/html-to-text": "^9.0.4",
+    "@types/node": "^22.20.8",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^7.0.2"
+  }
+}

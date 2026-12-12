@@ -1,0 +1,17 @@
+name: rolestitch
+services:
+  db:
+    image: supabase/postgres:15.8.1.060
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local database password in api/.env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - jobs:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  jobs:
