@@ -105,11 +105,7 @@ struct JobsAPI {
             return url
         }
 
-        #if targetEnvironment(simulator) && DEBUG
-        return URL(string: "http://localhost:8787")
-        #else
-        return nil
-        #endif
+        return URL(string: "https://rolestitch-production.up.railway.app")
     }
 
     enum APIError: Error {

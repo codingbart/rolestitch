@@ -13,14 +13,14 @@ npm --prefix api start
 
 ## Clerk development setup
 
-The iOS Debug build uses ClerkKit and ClerkKitUI. The development app has bundle ID `pl.teczka.app`. From a fresh checkout, authenticate the Clerk CLI on the Mac and run these commands from the repository root with access to the RoleStitch application.
+The iOS app uses ClerkKit and ClerkKitUI with the development instance in every build. The app has bundle ID `pl.teczka.app`. Its publishable test key is committed in `Teczka/Account/ClerkDevelopment.plist`. To set up the backend secret from a fresh checkout, authenticate the Clerk CLI on the Mac and run these commands from the repository root with access to the RoleStitch application.
 
 ```sh
 npx -y clerk@latest auth login
 npx -y clerk@latest env pull --app app_3NOULZ81q4mkdrChM1kDDnHu687 --instance dev --print | node api/scripts/clerk-development.mjs
 ```
 
-The script writes only the publishable key into the ignored iOS development plist. The backend reads its secret and issuer from the ignored `api/.env.clerk` file. The script refuses to overwrite an existing setup. Restart the API and rebuild the simulator app after setup. Production credentials and Apple signing capabilities require separate configuration.
+The script writes the publishable key into the iOS development plist when it is missing. The backend reads its secret and issuer from the ignored `api/.env.clerk` file. The script refuses to overwrite an existing setup. Restart the API and rebuild the simulator app after setup. Production credentials and Apple signing capabilities require separate configuration.
 
 Guests can browse jobs. Send the Clerk session token as `Authorization: Bearer <token>` for `GET /me`, `POST /match` and `POST /generate-resume`. The API returns 401 when authentication fails and 503 when verification is unconfigured. Native tokens may omit the origin. Configure trusted web origins explicitly with `CLERK_WEB_ORIGINS` (comma-separated) before enabling a web client.
 
@@ -58,7 +58,7 @@ Run `npm test` with no database variables for unit tests. To include integration
 
 ## iOS and API endpoints
 
-Open the shared `Teczka` scheme on an iOS simulator. Debug simulator builds use `http://localhost:8787`. For a hosted service, set the app's `RoleStitchJobsAPIURL` Info.plist key or set `ROLESTITCH_API_URL` in the Xcode scheme environment to an HTTPS base URL.
+Open the shared `Teczka` scheme on an iOS simulator. All builds use the hosted API at `https://rolestitch-production.up.railway.app`. To point the app at another server, set the app's `RoleStitchJobsAPIURL` Info.plist key or set `ROLESTITCH_API_URL` in the Xcode scheme environment to an HTTPS base URL.
 
 - `GET /jobs` returns 30 summaries by default. The response includes the filtered `total`, `partial` for unavailable boards, and `nextCursor` (null on the last page).
 - For example, `GET /jobs?region=poland&specialty=Frontend&specialty=Backend&q=Warsaw&limit=20` searches titles, companies and locations. Regions are `all`, `poland` and `international`. Repeated specialty labels match any selected specialty. The limit accepts 1–100.
