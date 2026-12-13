@@ -13,6 +13,7 @@ struct AccountControl: View {
                 UserButton(signedOutContent: {
                     Button(title, systemImage: "person.crop.circle") { showsAuth = true }
                 })
+                .environment(\.clerkTheme, .roleStitchProfile)
             } else {
                 Text("Sign-in unavailable").font(.footnote).foregroundStyle(.secondary)
             }
