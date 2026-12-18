@@ -7,6 +7,17 @@ const local = new Map<string, { resetsAt: number; used: number }>();
 export async function reserveUsage(owner: string, operation: Operation, now = new Date(), pro = false) {
   const match = operation === "match";
   const limit = match ? (pro ? 50 : 5) : (pro ? 30 : 3);
+  return reserve(owner, operation, limit, match, now);
+}
+
+// Count attempts because even an incomplete response can incur provider charges.
+export async function reserveClaudeCall(now = new Date()) {
+  const limit = Number(process.env.CLAUDE_DAILY_REQUEST_LIMIT ?? "25");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 2147483647) return false;
+  return (await reserve("system:claude", "provider", limit, true, now)).allowed;
+}
+
+async function reserve(owner: string, operation: string, limit: number, match: boolean, now: Date) {
   const resetsAt = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + (match ? 0 : 1),
     match ? now.getUTCDate() + 1 : 1);
   const reset = new Date(resetsAt).toISOString();

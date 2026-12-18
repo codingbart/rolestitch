@@ -17,3 +17,14 @@ test("monthly and daily counters reset in UTC and late releases cannot credit a 
     assert.equal((await reserve(next)).usage.remaining, limit - 2);
   }
 });
+
+test("the shared Claude cap is independent of accounts and resets at midnight UTC", async () => {
+  const { reserveClaudeCall } = await import("../src/usage.ts");
+  process.env.CLAUDE_DAILY_REQUEST_LIMIT = "2";
+  const now = new Date("2026-12-01T22:00:00Z");
+  assert.deepEqual(await Promise.all([1,2,3].map(() => reserveClaudeCall(now))), [true,true,false]);
+  assert.equal(await reserveClaudeCall(new Date("2026-12-02T00:00:00Z")), true);
+  process.env.CLAUDE_DAILY_REQUEST_LIMIT = "0";
+  assert.equal(await reserveClaudeCall(now), false);
+  delete process.env.CLAUDE_DAILY_REQUEST_LIMIT;
+});

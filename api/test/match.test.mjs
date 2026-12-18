@@ -19,6 +19,10 @@ test("Lever jobs survive a partial outage and matches reference real quotes and 
   let model = "ok";
   t.mock.method(globalThis, "fetch", async url => {
     if (url.startsWith("http://127.0.0.1:11434/")) {
+      if (model === "invented") return Response.json({ message: { content: '{"selectedIDs":["skills.999"]}' } });
+      if (model === "repeated") return Response.json({ message: { content: JSON.stringify({
+        questions: Array(5).fill({ question: "Why Swift?", tip: "Give an example." }),
+      }) } });
       if (model === "resume") return Response.json({ message: { content: '{"selectedIDs":["skills.0"]}' } });
       if (model === "offline") return new Response(null, { status: 503 });
       if (model === "empty") return Response.json({ message: { content: '{"checks":[]}' } });
@@ -57,6 +61,10 @@ test("Lever jobs survive a partial outage and matches reference real quotes and 
   assert.equal(denied.body.error, "usage_limit");
   assert.ok(denied.retryAfter > 0);
   assert.equal((await analyzeProfile(request(), "match", "user_two")).status, 200);
+  model = "invented";
+  assert.equal((await analyzeProfile(request(), "resume", "user_one")).status, 503);
+  model = "repeated";
+  assert.equal((await analyzeProfile(request(), "interview", "user_one")).status, 503);
   model = "resume";
   for (let remaining = 2; remaining >= 0; remaining--) {
     const result = await analyzeProfile(request(), "resume", "user_one");

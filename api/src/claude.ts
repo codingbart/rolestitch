@@ -1,4 +1,7 @@
+import { reserveClaudeCall } from "./usage.ts";
+
 export async function askClaude(key: string, instructions: string, input: string, schema: object, maxTokens = 1536): Promise<unknown> {
+  if (!await reserveClaudeCall()) throw new Error("Claude daily request limit reached");
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     redirect: "error",
@@ -21,9 +24,13 @@ export async function askClaude(key: string, instructions: string, input: string
     throw new Error("Claude unavailable");
   }
   const result = await response.json() as {
+    usage?: { input_tokens: number; output_tokens: number };
     stop_reason?: string;
     content?: { type: string; text?: string }[];
   };
+  if (result.usage) console.info("Claude tokens", {
+    input: result.usage.input_tokens, output: result.usage.output_tokens,
+  });
   const text = result.content?.find(block => block.type === "text")?.text;
   if (result.stop_reason !== "end_turn" || !text) throw new Error("Incomplete Claude response");
   return JSON.parse(text);
