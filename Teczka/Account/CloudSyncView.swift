@@ -54,6 +54,7 @@ struct CloudSyncView: View {
             }
         }
         .disabled(busy || sync.busy)
+        .roleStitchList()
         .navigationTitle("Cloud Sync")
         .task { await run(nil) }
         .alert(item: $action) { choice in

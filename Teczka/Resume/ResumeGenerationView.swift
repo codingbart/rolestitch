@@ -12,6 +12,7 @@ struct ResumeGenerationView: View {
     @State private var confirmReplace = false
     @State private var editingDraft = false
     @State private var openedVersion: ResumeVersion?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let offer: JobOffer
 
@@ -36,6 +37,7 @@ struct ResumeGenerationView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     ResumePreview(document: draft)
+                        .transition(.opacity.combined(with: .offset(y: 12)))
                     Button {
                         if store.version(for: offer) == nil {
                             saveVersion()
@@ -44,19 +46,28 @@ struct ResumeGenerationView: View {
                         }
                     } label: {
                         Label("Save Resume", systemImage: "checkmark")
-                            .foregroundStyle(Palette.canvas)
                     }
-                    .buttonStyle(.borderedProminent)
-                    ResumePDFButton(document: draft)
-                        .buttonStyle(.glass)
-                    Button("Edit Preview", systemImage: "pencil") {
-                        editingDraft = true
+                    .buttonStyle(.primaryAction)
+                    HStack(spacing: 12) {
+                        ResumePDFButton(document: draft)
+                        Button("Edit Preview", systemImage: "pencil") {
+                            editingDraft = true
+                        }
                     }
                     .buttonStyle(.glass)
                 } else if request != nil {
-                    ProgressView("Building your resume…")
+                    VStack(alignment: .leading, spacing: 18) {
+                        WorkingLabel(title: "Building your resume…")
+                        SkeletonLines(label: "Building your resume", widths: [0.55, 0.35])
+                        SkeletonLines(label: "", widths: [1, 0.94, 0.98, 0.72]).accessibilityHidden(true)
+                        SkeletonLines(label: "", widths: [0.4, 1, 0.9, 0.6]).accessibilityHidden(true)
+                    }
+                    .padding(20)
+                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 18))
+                    .transition(.opacity)
                 } else {
-                    generationControls
+                    VStack(alignment: .leading, spacing: 16) { generationControls }
+                        .transition(.opacity)
                 }
 
                 if let version = store.version(for: offer) {
@@ -68,6 +79,8 @@ struct ResumeGenerationView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(22)
+            .animation(reduceMotion ? nil : .snappy, value: request != nil)
+            .animation(reduceMotion ? nil : .snappy, value: draft?.data)
         }
         .background(Palette.canvas.ignoresSafeArea())
         .navigationTitle("Generate Resume")
@@ -100,6 +113,7 @@ struct ResumeGenerationView: View {
     private var generationControls: some View {
         if clerk?.user == nil {
             Text("Sign in to generate a tailored resume for this job.")
+                .foregroundStyle(.secondary)
             AccountControl().buttonStyle(.glass)
         } else if let resume = store.resume, !store.usesDemoResume, !resume.careerProfileItems.isEmpty {
             switch status {
@@ -118,7 +132,7 @@ struct ResumeGenerationView: View {
                 Text("No matching profile items found. Add relevant achievements, skills or projects to your Career Profile and try again.")
                     .foregroundStyle(.secondary)
             case .failed:
-                Text("Couldn’t generate a resume. Check that the AI service is running and try again.")
+                Text("Couldn’t generate a resume. Check your connection and try again.")
                     .foregroundStyle(.secondary)
             case nil:
                 Text("Profile excerpts and the job posting may be sent to Anthropic to select relevant experience. Separate contact fields stay on your device.")
@@ -129,9 +143,8 @@ struct ResumeGenerationView: View {
                 generate(from: resume)
             } label: {
                 Label(status == .failed ? "Try Again" : "Generate Resume", systemImage: "sparkles")
-                    .foregroundStyle(Palette.canvas)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.primaryAction)
             .accessibilityIdentifier("generate-resume-confirm")
         } else {
             Text("Add work experience, skills or projects in My Resume to generate a resume for this job.")

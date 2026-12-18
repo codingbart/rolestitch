@@ -11,6 +11,7 @@ struct OfferDetailView: View {
     @State private var editingApplication = false
     @State private var confirmingRemoval = false
     @State private var saveFailed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let offer: JobOffer
 
     var body: some View {
@@ -45,7 +46,7 @@ struct OfferDetailView: View {
                                         .font(.footnote)
                                 }
                                 if let date = job.reminderDate, date > .now {
-                                    Label(date.formatted(), systemImage: "bell").font(.footnote)
+                                    Label(date.formatted(date: .abbreviated, time: .shortened), systemImage: "bell").font(.footnote)
                                 }
                                 if !job.notes.isEmpty {
                                     Text(job.notes).lineLimit(2).font(.subheadline).foregroundStyle(.secondary)
@@ -59,6 +60,7 @@ struct OfferDetailView: View {
                     }
                     .buttonStyle(.plain)
                     .sheet(isPresented: $editingApplication) { ApplicationEditor(offer: offer, job: job) }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
 
                 if liveDescription?.isActive == false {
@@ -80,6 +82,9 @@ struct OfferDetailView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(22)
+            .animation(reduceMotion ? nil : .snappy, value: store.isSaved(offer))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: liveDescription?.revision)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: descriptionFailed)
         }
         .background(Palette.canvas.ignoresSafeArea())
         .navigationTitle("Job Details")
@@ -106,8 +111,9 @@ struct OfferDetailView: View {
                 NavigationLink {
                     ResumeGenerationView(offer: offer)
                 } label: {
-                    bottomAction("Generate Resume", symbol: "sparkles")
+                    Label("Generate Resume", systemImage: "sparkles")
                 }
+                .buttonStyle(.primaryAction)
                 if offer.originalURL != nil {
                     Button("Open Original Posting", systemImage: "safari") {
                         showsOriginal = true
@@ -115,7 +121,6 @@ struct OfferDetailView: View {
                     .buttonStyle(.glass)
                 }
             }
-            .buttonStyle(.plain)
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
             .background(Palette.canvas)
@@ -156,19 +161,11 @@ struct OfferDetailView: View {
             } else {
                 Text(liveDescription.description)
                     .textSelection(.enabled)
+                    .transition(.opacity)
             }
         } else {
-            ProgressView("Loading job description…")
+            SkeletonLines(label: "Loading job description", widths: [0.4, 1, 0.94, 0.98, 0.9, 0.72, 1, 0.96, 0.55])
         }
-    }
-
-    private func bottomAction(_ title: String, symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .font(.headline)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
-            .foregroundStyle(Palette.canvas)
-            .background(Palette.lime, in: Capsule())
     }
 
     private func loadDescription() async {

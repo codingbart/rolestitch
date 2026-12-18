@@ -78,6 +78,7 @@ struct ProView: View {
             }
         }
         .disabled(busy)
+        .roleStitchList()
         .navigationTitle("RoleStitch Pro")
         .manageSubscriptionsSheet(isPresented: $manage)
         .task { if let owner = store.accountID { await refresh(owner, restore: false) } }

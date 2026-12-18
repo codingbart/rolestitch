@@ -48,10 +48,8 @@ private struct ResumePDFExport: View {
                     exporting = true
                 } label: {
                     Label("Save PDF", systemImage: "square.and.arrow.down")
-                        .frame(maxWidth: .infinity).foregroundStyle(Palette.canvas)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(.primaryAction)
                 .disabled(file == nil)
                 .padding(.horizontal)
             }

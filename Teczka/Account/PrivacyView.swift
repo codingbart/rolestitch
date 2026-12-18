@@ -39,6 +39,7 @@ struct PrivacyView: View {
                 }
             }
         }
+        .roleStitchList()
         .navigationTitle("Data & Privacy")
         .confirmationDialog("Permanently delete your account?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Delete Account and Data", role: .destructive) { Task { await deleteAccount() } }

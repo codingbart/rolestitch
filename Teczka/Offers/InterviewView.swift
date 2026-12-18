@@ -7,6 +7,7 @@ struct InterviewView: View {
     @State private var generating = false
     @State private var error = ""
     @State private var limited = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         List {
@@ -34,7 +35,13 @@ struct InterviewView: View {
             } else if store.usesDemoResume || store.resume?.careerProfileItems.isEmpty != false {
                 Text("Add your experience in My Resume to practice with this job.")
             } else if generating {
-                ProgressView("Preparing questions…")
+                Section {
+                    WorkingLabel(title: "Preparing questions…")
+                    ForEach(0..<3, id: \.self) { _ in
+                        SkeletonLines(label: "", widths: [0.25, 1, 0.7]).padding(.vertical, 8)
+                    }
+                    .accessibilityHidden(true)
+                }
             } else {
                 Section {
                     Text("Practice five questions based on the job and your experience. Profile excerpts and the posting may be sent to Anthropic.")
@@ -44,7 +51,10 @@ struct InterviewView: View {
                 } footer: { Text("One session is used when the questions are ready. Keep this screen open to review them.") }
             }
         }
+        .roleStitchList()
+        .animation(reduceMotion ? nil : .snappy, value: generating)
         .navigationTitle("Interview Prep")
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: generating) {
             guard generating, let profile = store.resume else { return }
             defer { generating = false }

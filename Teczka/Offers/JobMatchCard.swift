@@ -14,6 +14,7 @@ struct JobMatchCard: View {
     @State private var saved: SavedMatch?
     @State private var result: MatchResponse?
     @State private var saveFailed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -26,7 +27,8 @@ struct JobMatchCard: View {
             } else if items.isEmpty {
                 Text("Add skills, projects or experience in My Resume to check your match.")
             } else if loading {
-                ProgressView("Checking requirements…")
+                WorkingLabel(title: "Checking requirements…")
+                SkeletonLines(label: "Checking requirements", widths: [0.3, 1, 0.8])
             } else if let result, !result.checks.isEmpty, revision == nil || result.revision == revision {
                 breakdown(result.checks)
                 if saveFailed { Text("Couldn’t save this result on your device.") }
@@ -60,6 +62,7 @@ struct JobMatchCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22))
+        .animation(reduceMotion ? nil : .snappy, value: loading)
         .onAppear { saved = store.savedMatch(for: offer) }
         .task(id: loading) {
             guard loading else { return }
@@ -92,9 +95,7 @@ struct JobMatchCard: View {
         let evidence = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.text) })
         let matched = checks.filter { evidence[$0.evidenceID] != nil }.count
         let ratio = Double(matched) / Double(checks.count)
-        Text(ratio, format: .percent.precision(.fractionLength(0)))
-            .font(.largeTitle.bold())
-        ProgressView(value: ratio)
+        MatchScore(ratio: ratio)
         Text("\(matched) of \(checks.count) selected requirements supported by the profile.")
         DisclosureGroup("Review requirements") {
             ForEach(checks, id: \.quote) { check in
@@ -116,5 +117,24 @@ struct JobMatchCard: View {
         Text("AI may miss context. This score measures coverage, not hiring chances.")
             .font(.caption)
             .foregroundStyle(.secondary)
+    }
+}
+
+/// The headline percentage, filling up from zero when a result arrives.
+private struct MatchScore: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = 0.0
+    let ratio: Double
+
+    var body: some View {
+        Text(shown, format: .percent.precision(.fractionLength(0)))
+            .font(.largeTitle.bold())
+            .contentTransition(.numericText(value: shown))
+            .accessibilityLabel(Text(ratio, format: .percent.precision(.fractionLength(0))))
+        ProgressView(value: shown)
+            .accessibilityHidden(true)
+            .task(id: ratio) {
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.7)) { shown = ratio }
+            }
     }
 }
