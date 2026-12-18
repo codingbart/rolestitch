@@ -1,6 +1,6 @@
 import { reserveClaudeCall } from "./usage.ts";
 
-export async function askClaude(key: string, instructions: string, input: string, schema: object, maxTokens = 1536): Promise<unknown> {
+export async function askClaude(key: string, instructions: string, input: string, schema: object, maxTokens = 8000): Promise<unknown> {
   if (!await reserveClaudeCall()) throw new Error("Claude daily request limit reached");
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -15,7 +15,8 @@ export async function askClaude(key: string, instructions: string, input: string
       max_tokens: maxTokens,
       system: instructions,
       messages: [{ role: "user", content: input }],
-      output_config: { format: { type: "json_schema", schema } },
+      // Thinking is on by default and shares max_tokens with the answer, so keep it shallow.
+      output_config: { effort: "low", format: { type: "json_schema", schema } },
     }),
     signal: AbortSignal.timeout(110_000),
   });
