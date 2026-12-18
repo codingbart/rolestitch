@@ -28,7 +28,7 @@ struct OfferDetailView: View {
                         Text("Posted \(date.formatted(date: .abbreviated, time: .omitted))")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
-                    Text(offer.id.hasPrefix("lever:") ? "Source: Lever" : "Source: Greenhouse")
+                    Text("Source: \(offer.sourceName)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

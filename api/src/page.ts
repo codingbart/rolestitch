@@ -7,6 +7,16 @@ export function normalized(text: string) {
 
 // Mirror the offline filters in JobSpecialty.swift for saved jobs.
 const specialties = new Map<string, (has: (...terms: string[]) => boolean) => boolean>([
+  ["IT & Technology", has => has("software", "it", "technology", "developer", "programmer", "systems engineer", "solutions engineer", "technical support", "technical architect", "engineering manager", "informatyk", "programista")],
+  ["Marketing & Sales", has => has("marketing", "sales", "account executive", "account manager", "business development", "growth manager", "copywriter", "commercial manager", "social media", "sprzedaż", "sprzedawca", "handlowiec")],
+  ["Finance & Accounting", has => has("finance", "financial", "accounting", "accountant", "audit", "auditor", "tax", "payroll", "treasury", "controller", "accounts payable", "accounts receivable", "banking", "credit", "księgowy", "księgowa", "finanse")],
+  ["Healthcare", has => has("healthcare", "medical", "nurse", "doctor", "physician", "clinical", "therapist", "physiotherapist", "psychologist", "pharmacist", "médecin", "infirmier", "lekarz", "pielęgniarka")],
+  ["Logistics", has => has("logistics", "supply chain", "warehouse", "fulfillment", "freight", "customs", "delivery driver", "courier", "fleet", "transportation", "procurement", "shipping", "magazynier", "logistyka", "kurier", "kierowca")],
+  ["Construction", has => has("construction", "civil engineer", "site manager", "site engineer", "building engineer", "electrician", "carpenter", "plumber", "surveyor", "estimator", "budowa", "budowy", "elektryk")],
+  ["Hospitality", has => has("hospitality", "hotel", "restaurant", "chef", "cook", "barista", "bartender", "front desk", "waiter", "waitress", "housekeeping", "kitchen", "concierge", "food and beverage", "sous chef", "kelner", "kucharz")],
+  ["Retail", has => has("retail", "store manager", "store associate", "sales associate", "keyholder", "key holder", "cashier", "merchandiser", "sklep", "kasjer")],
+  ["Education", has => has("education", "teacher", "teaching", "educator", "tutor", "instructor", "pedagogy", "curriculum", "instructional designer", "nauczyciel", "lektor")],
+  ["Administration", has => has("administration", "administrative", "executive assistant", "office manager", "office coordinator", "personal assistant", "receptionist", "office assistant", "administracja", "asystent", "asystentka")],
   ["Frontend", has => has("frontend", "front end", "ui developer", "ui engineer")
     || (!has("fullstack", "full stack", "react native", "backend", "back end")
       && has("react", "angular", "vue", "next js", "nextjs"))],
@@ -23,6 +33,9 @@ const specialties = new Map<string, (has: (...terms: string[]) => boolean) => bo
   ["UX / UI", has => has("ux", "ui designer", "user experience", "product designer", "interaction designer")],
   ["Product", has => has("product manager", "product owner", "product management", "product analyst", "head of product")],
 ]);
+
+const technology = "IT & Technology";
+const techSpecialties = [...specialties.keys()].slice([...specialties.keys()].indexOf("Frontend"));
 
 export function parsePage(params: URLSearchParams) {
   const size = params.get("limit") ?? "30";
@@ -48,7 +61,9 @@ export function parsePage(params: URLSearchParams) {
 export function classify(title: string) {
   const words = " " + title.toLowerCase().split(/[^\p{L}\p{N}]+/u).join(" ") + " ";
   const has = (...terms: string[]) => terms.some(term => words.includes(" " + term + " "));
-  return [...specialties].filter(([, matches]) => matches(has)).map(([label]) => label);
+  const labels = [...specialties].filter(([, matches]) => matches(has)).map(([label]) => label);
+  if (!labels.includes(technology) && labels.some(label => techSpecialties.includes(label))) labels.push(technology);
+  return labels;
 }
 
 export function jobPage(all: JobPosting[], params: URLSearchParams) {

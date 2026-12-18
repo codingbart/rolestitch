@@ -18,12 +18,25 @@ export type Job = {
 
 export type JobPosting = Job & { description: string; updatedAt: number };
 
+const ashbyBoards = [
+  { token: "alan", company: "Alan" },
+  { token: "preply", company: "Preply" },
+  { token: "nory", company: "Nory" },
+];
+
 const leverBoards = [
   { token: "palantir", company: "Palantir" },
   { token: "airalo", company: "Airalo" },
 ];
 
 const boards = [
+  { token: "wolt", company: "Wolt" },
+  { token: "hellofresh", company: "HelloFresh" },
+  { token: "flexport", company: "Flexport" },
+  { token: "edmentum", company: "Edmentum" },
+  { token: "sohohouseco", company: "Soho House & Co" },
+  { token: "reformation", company: "Reformation" },
+  { token: "fieldwire", company: "Fieldwire" },
   { token: "affirm", company: "Affirm" },
   { token: "discord", company: "Discord" },
   { token: "pinterest", company: "Pinterest" },
@@ -136,9 +149,53 @@ async function fetchLever(board: (typeof leverBoards)[number]) {
   return { jobs, complete: jobs.length === data.length };
 }
 
+function inPoland(location: Record<string, unknown>) {
+  const address = location.address;
+  const postal = isRecord(address) ? address.postalAddress : null;
+  return (isRecord(postal) && ["PL", "Poland"].includes(String(postal.addressCountry))) ||
+    (typeof location.location === "string" && polandLocation.test(location.location));
+}
+
+async function fetchAshby(board: (typeof ashbyBoards)[number]) {
+  const response = await fetch(`https://api.ashbyhq.com/posting-api/job-board/${board.token}`, {
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error("Ashby board unavailable");
+  const payload: unknown = await response.json();
+  if (!isRecord(payload) || !Array.isArray(payload.jobs)) throw new Error("Invalid Ashby response");
+
+  const jobs: JobPosting[] = [];
+  let complete = true;
+  for (const raw of payload.jobs) {
+    if (isRecord(raw) && raw.isListed === false) continue;
+    if (!isRecord(raw) || raw.isListed !== true || typeof raw.title !== "string" ||
+        typeof raw.id !== "string" || !/^[a-f0-9-]{36}$/.test(raw.id) ||
+        raw.jobUrl !== `https://jobs.ashbyhq.com/${board.token}/${raw.id}` ||
+        typeof raw.descriptionPlain !== "string" || typeof raw.publishedAt !== "string" ||
+        !Number.isFinite(Date.parse(raw.publishedAt))) {
+      complete = false;
+      continue;
+    }
+    const places = [raw, ...(Array.isArray(raw.secondaryLocations) ? raw.secondaryLocations.filter(isRecord) : [])];
+    const location = [...new Set(places.flatMap(place =>
+      typeof place.location === "string" && place.location.trim() ? [place.location.trim()] : []))].join(", ");
+    const title = raw.title.trim();
+    const description = raw.descriptionPlain.trim();
+    const postedAt = Date.parse(raw.publishedAt);
+    jobs.push({
+      id: `ashby:${board.token}:${raw.id}`, title, company: board.company, location, originalURL: raw.jobUrl,
+      description, inPoland: places.some(inPoland), updatedAt: postedAt, postedAt, level: experience(title),
+      mode: workMode(String(raw.workplaceType)) ?? (raw.isRemote === true ? "Remote" : workMode(title + " " + location)),
+      revision: postingRevision({ title, description }),
+    });
+  }
+  return { jobs, complete };
+}
+
 export async function fetchBoards() {
   const sources = [
     ...boards.map(board => ({ key: `greenhouse:${board.token}`, load: () => fetchBoard(board) })),
+    ...ashbyBoards.map(board => ({ key: `ashby:${board.token}`, load: () => fetchAshby(board) })),
     ...leverBoards.map(board => ({ key: `lever:${board.token}`, load: () => fetchLever(board) })),
   ];
   return Promise.all(sources.map(async ({ key, load }) => {

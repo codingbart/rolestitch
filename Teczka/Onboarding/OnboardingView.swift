@@ -101,15 +101,15 @@ struct OnboardingView: View {
                 .accessibilityHidden(true)
 
             title("Find the role.\nStitch the resume.",
-                  subtitle: "RoleStitch pairs live tech jobs with a resume built for each one.")
+                  subtitle: "Explore jobs across industries and tailor your resume to each opening.")
 
             VStack(alignment: .leading, spacing: 18) {
-                feature("briefcase", "Live tech jobs",
+                feature("briefcase", "Live job listings",
                         "Openings from Poland and abroad in one feed.")
                 feature("sparkles", "AI Match",
                         "See which requirements your profile supports, with the evidence.")
                 feature("person.text.rectangle", "A resume per job",
-                        "Generate a tailored version and export it as JSON Resume.")
+                        "Generate a tailored version and export it as PDF or JSON Resume.")
             }
         }
     }
@@ -117,25 +117,30 @@ struct OnboardingView: View {
     private var specialtyPicker: some View {
         VStack(alignment: .leading, spacing: 24) {
             title("What do you do?",
-                  subtitle: "Pick any that fit. Leave it empty to see every specialty.")
+                  subtitle: "Choose one or more fields, or leave them empty to see all jobs.")
+            choices(JobSpecialty.fields)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Tech roles").font(.title2.bold())
+                Text("Choose specific roles to narrow IT & Technology.")
+                    .foregroundStyle(.secondary)
+            }
+            choices(JobSpecialty.technologyRoles)
+        }
+    }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: optionWidth), spacing: 10)], spacing: 10) {
-                ForEach(JobSpecialty.allCases, id: \.self) { specialty in
-                    let selected = specialties.contains(specialty)
-                    Button {
-                        if selected {
-                            specialties.remove(specialty)
-                        } else {
-                            specialties.insert(specialty)
-                        }
-                    } label: {
-                        option(selected: selected, multiple: true) {
-                            Text(specialty.rawValue).font(.headline)
-                        }
+    private func choices(_ choices: [JobSpecialty]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: optionWidth), spacing: 10)], spacing: 10) {
+            ForEach(choices, id: \.self) { specialty in
+                let selected = specialties.contains(specialty)
+                Button {
+                    JobSpecialty.toggle(specialty, in: &specialties)
+                } label: {
+                    option(selected: selected, multiple: true) {
+                        Text(specialty.rawValue).font(.headline)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
     }

@@ -1,6 +1,8 @@
 # RoleStitch jobs API
 
-The API reads published jobs from the Greenhouse boards for Box, RTB House, Capco, Addepar, Affirm, Discord and Pinterest, plus the Lever boards for Palantir and Airalo. It supports PostgreSQL storage and returns links to the original postings. Without a database connection it uses a temporary in-memory feed.
+The API combines public Greenhouse, Lever and Ashby boards. Greenhouse supplies Box, RTB House, Capco, Addepar, Affirm, Discord, Pinterest, Wolt, HelloFresh, Flexport, Edmentum, Soho House & Co, Reformation and Fieldwire. Lever supplies Palantir and Airalo. Ashby supplies listed roles at Alan, Preply and Nory. Without PostgreSQL the API uses a temporary in-memory feed.
+
+The specialty filter supports ten broad fields and eleven technology roles. The classifier matches title keywords, so jobs may match multiple fields or only be visible in the unfiltered feed. A successful board sync refreshes the stored classifications. The app applies the same rules to saved postings. Only the original employer link opens an external posting.
 
 ## Run locally
 

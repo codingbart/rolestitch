@@ -14,6 +14,14 @@ struct JobOffer: Codable, Identifiable {
     var firstSeen: Double?
     var revision: String?
 
+    var sourceName: String {
+        switch id.split(separator: ":").first {
+        case "ashby": "Ashby"
+        case "lever": "Lever"
+        default: "Greenhouse"
+        }
+    }
+
     var locationDetails: String {
         if !arrangement.isEmpty && location.localizedCaseInsensitiveContains(arrangement) { return location }
         return [location, arrangement].filter { !$0.isEmpty }.joined(separator: " · ")

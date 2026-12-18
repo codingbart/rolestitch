@@ -52,7 +52,7 @@ createServer(async (request, response) => {
       return;
     }
 
-    const match = /^\/jobs\/(greenhouse:[a-z0-9]+:[0-9]+|lever:[a-z0-9]+:[a-f0-9-]{36})$/.exec(url.pathname);
+    const match = /^\/jobs\/(greenhouse:[a-z0-9]+:[0-9]+|(?:lever|ashby):[a-z0-9]+:[a-f0-9-]{36})$/.exec(url.pathname);
     if (match) {
       const job = await lookupJob(match[1]);
       if (job) {

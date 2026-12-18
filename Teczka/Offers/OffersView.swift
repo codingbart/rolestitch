@@ -191,14 +191,31 @@ struct OffersView: View {
         VStack(spacing: 8) {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    ForEach(JobSpecialty.allCases, id: \.self) { specialty in
+                    Menu {
+                        ForEach(JobSpecialty.technologyRoles, id: \.self) { role in
+                            Button {
+                                JobSpecialty.toggle(role, in: &specialties)
+                            } label: {
+                                if specialties.contains(role) {
+                                    Label(role.rawValue, systemImage: "checkmark")
+                                } else {
+                                    Text(role.rawValue)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("Tech roles", systemImage: "chevron.down")
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(Palette.panel, in: Capsule())
+                            .frame(minHeight: 44)
+                    }
+                    ForEach(JobSpecialty.allCases.filter { specialties.contains($0) } +
+                            JobSpecialty.fields.filter { !specialties.contains($0) }, id: \.self) { specialty in
                         let selected = specialties.contains(specialty)
                         Button {
-                            if selected {
-                                specialties.remove(specialty)
-                            } else {
-                                specialties.insert(specialty)
-                            }
+                            JobSpecialty.toggle(specialty, in: &specialties)
                         } label: {
                             HStack(spacing: 5) {
                                 if selected {

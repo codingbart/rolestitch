@@ -4,6 +4,14 @@ import Foundation
 @main
 struct TrackerTests {
     @MainActor static func main() throws {
+        var roles: Set<JobSpecialty> = [.technology, .education]
+        JobSpecialty.toggle(.mobile, in: &roles)
+        precondition(roles == [.mobile, .education])
+        JobSpecialty.toggle(.technology, in: &roles)
+        precondition(roles == [.technology, .education])
+        precondition(JobSpecialty.technology.matches("Android Engineer"))
+        precondition(JobSpecialty.education.matches("Math Teacher"))
+        precondition(JobSpecialty.logistics.matches("Magazynier"))
         let suite = "tracker-tests.\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
