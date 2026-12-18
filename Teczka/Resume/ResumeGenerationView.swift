@@ -6,6 +6,7 @@ struct ResumeGenerationView: View {
     @Environment(TeczkaStore.self) private var store
     @State private var draft: ResumeDocument?
     @State private var request: Task<Void, Never>?
+    @State private var usage: AIUsage?
     @State private var status: GenerationStatus?
     @State private var savingFailed = false
     @State private var confirmReplace = false
@@ -16,6 +17,8 @@ struct ResumeGenerationView: View {
 
     private enum GenerationStatus {
         case signInRequired
+        case busy
+        case limit
         case noMatch
         case failed
     }
@@ -28,6 +31,10 @@ struct ResumeGenerationView: View {
                     Text("Resume Preview")
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
+                    if let usage {
+                        Text("\(usage.remaining) of \(usage.limit) monthly resumes left. \(usage.resetText)")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
                     ResumePreview(document: draft)
                     Button {
                         if store.version(for: offer) == nil {
@@ -40,6 +47,8 @@ struct ResumeGenerationView: View {
                             .foregroundStyle(Palette.canvas)
                     }
                     .buttonStyle(.borderedProminent)
+                    ResumePDFButton(document: draft)
+                        .buttonStyle(.glass)
                     Button("Edit Preview", systemImage: "pencil") {
                         editingDraft = true
                     }
@@ -89,15 +98,21 @@ struct ResumeGenerationView: View {
 
     @ViewBuilder
     private var generationControls: some View {
-        if offer.originalURL != nil && clerk?.user == nil {
+        if clerk?.user == nil {
             Text("Sign in to generate a tailored resume for this job.")
             AccountControl().buttonStyle(.glass)
-        } else if let resume = store.resume, !resume.careerProfileItems.isEmpty,
-           (offer.originalURL != nil && !store.usesDemoResume) || (offer.demoSelection != nil && store.usesDemoResume) {
+        } else if let resume = store.resume, !store.usesDemoResume, !resume.careerProfileItems.isEmpty {
             switch status {
             case .signInRequired:
                 Text("Your session couldn’t be verified. Sign out and sign in again.")
                     .foregroundStyle(.secondary)
+            case .busy:
+                Text("AI is busy. Try again in a moment.").foregroundStyle(.secondary)
+            case .limit:
+                if let usage {
+                    Text("Monthly limit of \(usage.limit) resumes reached. \(usage.resetText)")
+                        .foregroundStyle(.secondary)
+                }
             case .noMatch:
                 Text("No matching profile items found. Add relevant achievements, skills or projects to your Career Profile and try again.")
                     .foregroundStyle(.secondary)
@@ -105,13 +120,8 @@ struct ResumeGenerationView: View {
                 Text("Couldn’t generate a resume. Check that the AI service is running and try again.")
                     .foregroundStyle(.secondary)
             case nil:
-                if offer.originalURL != nil {
-                    Text("AI selects relevant achievements, skills and projects from your profile. Separate contact fields stay on your device.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Preview a resume made from the sample career profile.")
-                        .foregroundStyle(.secondary)
-                }
+                Text("Profile excerpts and the job posting may be sent to Anthropic to select relevant experience. Separate contact fields stay on your device.")
+                    .foregroundStyle(.secondary)
             }
 
             Button {
@@ -122,11 +132,8 @@ struct ResumeGenerationView: View {
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("generate-resume-confirm")
-        } else if offer.originalURL != nil {
-            Text("Add work experience, skills or projects in My Resume to generate a resume for this job.")
-                .foregroundStyle(.secondary)
         } else {
-            Text("Try the Junior iOS Developer sample job with the sample career profile.")
+            Text("Add work experience, skills or projects in My Resume to generate a resume for this job.")
                 .foregroundStyle(.secondary)
         }
     }
@@ -135,18 +142,20 @@ struct ResumeGenerationView: View {
         status = nil
         request = Task {
             do {
-                let selectedIDs: [String]
-                if let demoSelection = offer.demoSelection {
-                    selectedIDs = demoSelection
-                } else {
-                    selectedIDs = try await JobsAPI().selectProfileItems(for: offer, items: resume.careerProfileItems)
-                }
+                let response = try await JobsAPI().selectProfileItems(for: offer, items: resume.careerProfileItems)
+                let selectedIDs = response.selectedIDs
+                usage = response.usage
                 guard !Task.isCancelled else { return }
                 if selectedIDs.isEmpty {
                     status = .noMatch
                 } else {
                     draft = try resume.tailoredResume(selectedIDs: selectedIDs)
                 }
+            } catch JobsAPI.APIError.limit(let quota) {
+                usage = quota
+                status = .limit
+            } catch JobsAPI.APIError.busy {
+                status = .busy
             } catch JobsAPI.APIError.signInRequired {
                 status = .signInRequired
             } catch {

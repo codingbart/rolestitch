@@ -3,12 +3,16 @@ import SwiftUI
 
 struct JobMatchCard: View {
     @Environment(Clerk.self) private var clerk: Clerk?
+    @Environment(TeczkaStore.self) private var store
     let offer: JobOffer
     let items: [CareerProfileItem]
     let demo: Bool
+    let revision: String?
     @State private var loading = false
     @State private var failure: String?
-    @State private var result: JobsAPI.MatchResponse?
+    @State private var saved: SavedMatch?
+    @State private var result: MatchResponse?
+    @State private var saveFailed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -22,16 +26,27 @@ struct JobMatchCard: View {
                 Text("Add skills, projects or experience in My Resume to check your match.")
             } else if loading {
                 ProgressView("Checking requirements…")
-            } else if let result, !result.checks.isEmpty {
+            } else if let result, !result.checks.isEmpty, revision == nil || result.revision == revision {
                 breakdown(result.checks)
+                if saveFailed { Text("Couldn’t save this result on your device.") }
+                if let usage = result.usage {
+                    Text("\(usage.remaining) of \(usage.limit) daily matches left. \(usage.resetText)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } else if let saved, let checks = saved.checks(for: items, revision: revision), !checks.isEmpty {
+                breakdown(checks)
+                Label("Saved \(saved.checkedAt.formatted())", systemImage: "clock")
+                    .font(.caption).foregroundStyle(.secondary)
             } else {
                 if let failure {
                     Text(failure)
-                } else if result != nil {
+                } else if result?.checks.isEmpty == true {
                     Text("No requirements could be verified in this posting.")
+                } else if saved != nil || result != nil {
+                    Text("Your profile or this posting has changed. Check again for an updated match.")
                 } else {
                     Text(demo ? "Try it with sample data. Add your own profile in My Resume." :
-                        "Compare skills, projects and work history with selected job requirements. Contact fields stay on your device.")
+                        "Profile excerpts and the job posting may be sent to Anthropic for comparison. Separate contact fields stay on your device.")
                 }
                 Button(failure != nil || result != nil ? "Retry Match" : "Check Match") {
                     loading = true
@@ -43,12 +58,23 @@ struct JobMatchCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22))
+        .onAppear { saved = store.savedMatch(for: offer) }
         .task(id: loading) {
             guard loading else { return }
             defer { loading = false }
             failure = nil
             do {
-                result = try await JobsAPI().match(offer, items: items)
+                let response = try await JobsAPI().match(offer, items: items)
+                try Task.checkCancellation()
+                result = response
+                do {
+                    try store.saveMatch(response, for: offer, items: items)
+                    saveFailed = false
+                } catch { saveFailed = true }
+            } catch JobsAPI.APIError.limit(let usage) {
+                failure = "Daily limit of \(usage.limit) matches reached. \(usage.resetText)"
+            } catch JobsAPI.APIError.busy {
+                failure = "AI is busy. Try again in a moment."
             } catch JobsAPI.APIError.signInRequired {
                 failure = "Your session couldn’t be verified. Sign out and sign in again."
             } catch {
@@ -58,7 +84,7 @@ struct JobMatchCard: View {
     }
 
     @ViewBuilder
-    private func breakdown(_ checks: [JobsAPI.MatchResponse.Check]) -> some View {
+    private func breakdown(_ checks: [MatchResponse.Check]) -> some View {
         let evidence = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.text) })
         let matched = checks.filter { evidence[$0.evidenceID] != nil }.count
         let ratio = Double(matched) / Double(checks.count)

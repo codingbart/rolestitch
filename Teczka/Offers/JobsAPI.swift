@@ -6,6 +6,7 @@ struct JobsAPI {
         let search: String
         let region: String
         let specialties: Set<JobSpecialty>
+        let filters: JobFilters
     }
 
     struct Feed: Codable {
@@ -13,6 +14,7 @@ struct JobsAPI {
         var jobs: [JobOffer]
         let partial: Bool
         let total: Int
+        let companies: [String]?
         let nextCursor: String?
     }
 
@@ -23,28 +25,26 @@ struct JobsAPI {
         for specialty in query.specialties.map(\.rawValue).sorted() {
             params.append(URLQueryItem(name: "specialty", value: specialty))
         }
+        let filters = query.filters
+        if let level = filters.level { params.append(URLQueryItem(name: "level", value: level.rawValue)) }
+        if let mode = filters.mode { params.append(URLQueryItem(name: "mode", value: mode.rawValue)) }
+        if let age = filters.age { params.append(URLQueryItem(name: "days", value: String(age.rawValue))) }
+        for company in filters.companies.sorted() {
+            params.append(URLQueryItem(name: "company", value: company))
+        }
         if let cursor { params.append(URLQueryItem(name: "cursor", value: cursor)) }
         url.append(queryItems: params)
         let response: FeedResponse = try await send(URLRequest(url: url, timeoutInterval: 15))
         return Feed(query: query, jobs: response.jobs.map(\.offer), partial: response.partial,
-                    total: response.total, nextCursor: response.nextCursor)
+                    total: response.total, companies: response.companies, nextCursor: response.nextCursor)
     }
 
     func fetchDescription(for job: JobOffer) async throws -> JobDescription {
         try await get(path: ["jobs", job.id])
     }
 
-    func selectProfileItems(for job: JobOffer, items: [CareerProfileItem]) async throws -> [String] {
-        let response: GenerationResponse = try await analyze("generate-resume", job: job, items: items)
-        return response.selectedIDs
-    }
-
-    struct MatchResponse: Decodable {
-        struct Check: Decodable {
-            let quote: String
-            let evidenceID: String
-        }
-        let checks: [Check]
+    func selectProfileItems(for job: JobOffer, items: [CareerProfileItem]) async throws -> GenerationResponse {
+        try await analyze("generate-resume", job: job, items: items)
     }
 
     func match(_ job: JobOffer, items: [CareerProfileItem]) async throws -> MatchResponse {
@@ -78,6 +78,11 @@ struct JobsAPI {
 
     private func send<Value: Decodable>(_ request: URLRequest) async throws -> Value {
         let (data, response) = try await URLSession.shared.data(for: request)
+        if (response as? HTTPURLResponse)?.statusCode == 429,
+           let issue = try? JSONDecoder().decode(AnalysisError.self, from: data) {
+            if issue.error == "usage_limit", let usage = issue.usage { throw APIError.limit(usage) }
+            if issue.error == "generation_busy" { throw APIError.busy }
+        }
         if (response as? HTTPURLResponse)?.statusCode == 401 { throw APIError.signInRequired }
         guard let response = response as? HTTPURLResponse,
               (200..<300).contains(response.statusCode) else {
@@ -91,11 +96,22 @@ struct JobsAPI {
         let items: [CareerProfileItem]
     }
 
-    private struct GenerationResponse: Decodable {
+    private struct AnalysisError: Decodable {
+        let error: String
+        let usage: AIUsage?
+    }
+
+    struct GenerationResponse: Decodable {
+        let usage: AIUsage?
         let selectedIDs: [String]
     }
 
     private var baseURL: URL? {
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("RoleStitchLocalAPI") {
+            return URL(string: "http://localhost:8787")
+        }
+        #endif
         let configuredURL = ProcessInfo.processInfo.environment["ROLESTITCH_API_URL"]
             ?? Bundle.main.object(forInfoDictionaryKey: "RoleStitchJobsAPIURL") as? String
         if let configuredURL,
@@ -109,6 +125,8 @@ struct JobsAPI {
     }
 
     enum APIError: Error {
+        case limit(AIUsage)
+        case busy
         case signInRequired
         case missingServer
         case unavailable
@@ -117,11 +135,13 @@ struct JobsAPI {
     private struct FeedResponse: Decodable {
         let jobs: [LiveJob]
         let total: Int
+        let companies: [String]?
         let nextCursor: String?
         let partial: Bool
     }
 
     struct JobDescription: Decodable {
+        let revision: String?
         let isActive: Bool?
         let description: String
     }
@@ -133,6 +153,11 @@ struct JobsAPI {
         let location: String
         let inPoland: Bool
         let originalURL: URL
+        let level: String?
+        let mode: String?
+        let postedAt: Double?
+        let firstSeen: Double?
+        let revision: String?
 
         var offer: JobOffer {
             JobOffer(
@@ -140,12 +165,10 @@ struct JobsAPI {
                 title: title,
                 company: company,
                 location: location,
-                arrangement: "",
-                description: "",
-                requirements: [],
+                arrangement: mode ?? "",
                 symbol: "briefcase",
                 originalURL: originalURL.scheme == "https" ? originalURL : nil,
-                inPoland: inPoland
+                inPoland: inPoland, level: level, postedAt: postedAt, firstSeen: firstSeen, revision: revision
             )
         }
     }

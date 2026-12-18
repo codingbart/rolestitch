@@ -1,6 +1,6 @@
 import Foundation
 
-enum JobRegion: String, CaseIterable {
+enum JobRegion: String, CaseIterable, Codable {
     case all = "All"
     case poland = "Poland"
     case international = "International"

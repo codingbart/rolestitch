@@ -1,6 +1,7 @@
 import ClerkKit
 import ClerkKitUI
 import SwiftUI
+import SwiftData
 
 @main
 struct TeczkaApp: App {
@@ -46,13 +47,35 @@ private struct AccountRoot: View {
 }
 
 private struct RoleStitchTabs: View {
-    @State private var store: TeczkaStore
-
-    init(userID: String?) {
-        _store = State(initialValue: TeczkaStore(userID: userID))
-    }
+    let userID: String?
+    @State private var store: TeczkaStore?
+    @State private var failed = false
 
     var body: some View {
+        Group {
+            if let store {
+                tabs.environment(store)
+            } else if failed {
+                ContentUnavailableView {
+                    Label("Couldn’t Open Your Data", systemImage: "externaldrive.badge.exclamationmark")
+                } actions: {
+                    Button("Retry", action: load)
+                }
+            } else {
+                ProgressView().task { load() }
+            }
+        }
+    }
+
+    private func load() {
+        do {
+            store = try TeczkaStore(container: TeczkaStore.container(), userID: userID)
+        } catch {
+            failed = true
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             Tab("Jobs", systemImage: "briefcase") {
                 NavigationStack { OffersView() }
@@ -64,6 +87,5 @@ private struct RoleStitchTabs: View {
                 NavigationStack { ResumeLibraryView() }
             }
         }
-        .environment(store)
     }
 }

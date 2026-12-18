@@ -16,6 +16,8 @@ struct ResumeVersionView: View {
                     }
                     ResumePreview(document: resume)
 
+                    ResumePDFButton(document: resume)
+                        .buttonStyle(.glass)
                     Button("Export JSON Resume", systemImage: "square.and.arrow.up") {
                         exporting = true
                     }

@@ -1,87 +1,174 @@
 import Foundation
 import Observation
+import SwiftData
 
 @MainActor
 @Observable
 final class TeczkaStore {
-    private let defaults: UserDefaults
-    private let prefix: String
-    private(set) var savedJobs: [JobOffer]
+    let discovery: JobDiscovery
+    private var matches: [String: SavedMatch] = [:]
+    private let context: ModelContext
+    private let profile: CareerProfile
+    private var tailored: [TailoredResume]
+    private var applications: [String: TrackedJob] = [:]
+    private(set) var savedJobs: [JobOffer] = []
     private var personalResume: ResumeDocument?
-    private(set) var versions: [ResumeVersion]
-
     private let bundledResume: ResumeDocument?
 
+    var versions: [ResumeVersion] { tailored.map(\.version) }
     var resume: ResumeDocument? { personalResume ?? bundledResume }
     var usesDemoResume: Bool { personalResume == nil && bundledResume != nil }
 
-    init(defaults: UserDefaults = .standard, userID: String? = nil) {
-        // Keep pre-account data in the guest namespace.
-        let prefix = userID.map { "account.\($0)." } ?? ""
-        self.prefix = prefix
-        self.defaults = defaults
-        let previousIDs = Set(defaults.stringArray(forKey: prefix + "savedOffers") ?? [])
-        self.savedJobs = defaults.data(forKey: prefix + "savedJobs").flatMap {
-            (try? JSONDecoder().decode([JobOffer].self, from: $0))?.map { saved in
-                JobOffer.demoOffers.first { $0.id == saved.id } ?? saved
-            }
-        } ?? JobOffer.demoOffers.filter { previousIDs.contains($0.id) }
-        self.personalResume = defaults.data(forKey: prefix + "baseResume").flatMap {
-            try? ResumeDocument(data: $0)
+    static func container(inMemory: Bool = false) throws -> ModelContainer {
+        try ModelContainer(for: CareerProfile.self, TrackedJob.self, TailoredResume.self, SavedMatch.self,
+                           configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none))
+    }
+
+    init(container: ModelContainer, defaults: UserDefaults = .standard, userID: String? = nil) throws {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        self.context = context
+        let owner = userID.map { "account.\($0)." } ?? ""
+        discovery = JobDiscovery(defaults: defaults, owner: owner)
+        let profiles = FetchDescriptor<CareerProfile>(predicate: #Predicate { $0.owner == owner })
+        if let existing = try context.fetch(profiles).first {
+            profile = existing
+        } else {
+            profile = try Self.migrate(owner: owner, defaults: defaults, context: context)
         }
-        self.versions = defaults.data(forKey: prefix + "resumeVersions").flatMap {
-            try? JSONDecoder().decode([ResumeVersion].self, from: $0)
-        } ?? []
-        self.bundledResume = Bundle.main.url(forResource: "DemoResume", withExtension: "json")
+        personalResume = try profile.resumeData.map(ResumeDocument.init(data:))
+        bundledResume = Bundle.main.url(forResource: "DemoResume", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? ResumeDocument(data: $0) }
-    }
-
-    func isSaved(_ offer: JobOffer) -> Bool {
-        savedJobs.contains { $0.id == offer.id }
-    }
-
-    func toggleSaved(_ offer: JobOffer) {
-        if let index = savedJobs.firstIndex(where: { $0.id == offer.id }) {
-            savedJobs.remove(at: index)
-        } else {
-            savedJobs.insert(offer, at: 0)
+        tailored = try context.fetch(FetchDescriptor<TailoredResume>(
+            predicate: #Predicate { $0.owner == owner }, sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
+        ))
+        let prefix = owner + "match."
+        let records = try context.fetch(FetchDescriptor<SavedMatch>(predicate: #Predicate { $0.key.starts(with: prefix) }))
+        matches = Dictionary(uniqueKeysWithValues: records.map { (String($0.key.dropFirst(prefix.count)), $0) })
+        let jobs = try context.fetch(FetchDescriptor<TrackedJob>(
+            predicate: #Predicate { $0.owner == owner }, sortBy: [SortDescriptor(\.savedAt, order: .reverse)]
+        ))
+        for job in jobs {
+            let offer = try JSONDecoder().decode(JobOffer.self, from: job.offerData)
+            // Keep historical application data on disk, but hide retired offline listings.
+            guard !["ios", "mobile", "frontend", "qa"].contains(offer.id) else { continue }
+            applications[offer.id] = job
+            savedJobs.append(offer)
         }
-        if let data = try? JSONEncoder().encode(savedJobs) {
-            defaults.set(data, forKey: prefix + "savedJobs")
+    }
+
+    // The profile is also the migration marker, even for an account using the sample resume.
+    private static func migrate(owner: String, defaults: UserDefaults, context: ModelContext) throws -> CareerProfile {
+        let data = defaults.data(forKey: owner + "baseResume")
+        if let data { _ = try ResumeDocument(data: data) }
+        let profile = CareerProfile(owner: owner, resumeData: data)
+        context.insert(profile)
+        let decoder = JSONDecoder()
+        let jobs = try defaults.data(forKey: owner + "savedJobs").map {
+            try decoder.decode([JobOffer].self, from: $0)
+        } ?? []
+        let versions = try defaults.data(forKey: owner + "resumeVersions").map {
+            try decoder.decode([ResumeVersion].self, from: $0)
+        } ?? []
+        let now = Date.now
+        for (index, offer) in jobs.enumerated() {
+            context.insert(try TrackedJob(owner: owner, offer: offer, savedAt: now.addingTimeInterval(-Double(index))))
+        }
+        for (index, version) in versions.enumerated() {
+            context.insert(TailoredResume(owner: owner, version: version, updatedAt: now.addingTimeInterval(-Double(index))))
+        }
+        try context.save()
+        for key in ["savedOffers", "savedJobs", "baseResume", "resumeVersions"] {
+            defaults.removeObject(forKey: owner + key)
+        }
+        return profile
+    }
+
+    func savedMatch(for offer: JobOffer) -> SavedMatch? { matches[offer.id] }
+
+    func matchScore(for offer: JobOffer, profileHash: Data) -> Int? {
+        guard let match = matches[offer.id], match.profileHash == profileHash,
+              offer.revision == nil || match.revision == offer.revision,
+              let checks = try? JSONDecoder().decode([MatchResponse.Check].self, from: match.data),
+              !checks.isEmpty else { return nil }
+        return Int((100 * Double(checks.filter { !$0.evidenceID.isEmpty }.count) / Double(checks.count)).rounded())
+    }
+
+    func isApplied(_ offer: JobOffer) -> Bool {
+        guard let job = application(for: offer) else { return false }
+        return job.stage != .saved || job.appliedAt != nil
+    }
+
+    func saveMatch(_ response: MatchResponse, for offer: JobOffer, items: [CareerProfileItem]) throws {
+        guard !response.checks.isEmpty else { return }
+        let hash = SavedMatch.fingerprint(items)
+        let data = try JSONEncoder().encode(response.checks)
+        if let match = savedMatch(for: offer) {
+            match.data = data
+            match.checkedAt = .now
+            match.profileHash = hash
+            match.revision = response.revision
+        } else {
+            let match = SavedMatch(key: profile.owner + "match." + offer.id, profileHash: hash,
+                                   revision: response.revision, data: data)
+            context.insert(match)
+            try persist()
+            matches[offer.id] = match
+            return
+        }
+        try persist()
+    }
+
+    func application(for offer: JobOffer) -> TrackedJob? { applications[offer.id] }
+    func isSaved(_ offer: JobOffer) -> Bool { application(for: offer) != nil }
+
+    func persist() throws {
+        do { try context.save() }
+        catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    func toggleSaved(_ offer: JobOffer) throws {
+        if let job = application(for: offer) {
+            context.delete(job)
+            try persist()
+            applications.removeValue(forKey: offer.id)
+            savedJobs.removeAll { $0.id == offer.id }
+        } else {
+            let job = try TrackedJob(owner: profile.owner, offer: offer)
+            context.insert(job)
+            try persist()
+            applications[offer.id] = job
+            savedJobs.insert(offer, at: 0)
         }
     }
 
     func importResume(data: Data) throws {
-        saveResume(try ResumeDocument(data: data))
+        try saveResume(ResumeDocument(data: data))
     }
 
-    func saveResume(_ document: ResumeDocument) {
-        defaults.set(document.data, forKey: prefix + "baseResume")
+    func saveResume(_ document: ResumeDocument?) throws {
+        profile.resumeData = document?.data
+        try persist()
         personalResume = document
     }
 
-    func restoreDemoResume() {
-        defaults.removeObject(forKey: prefix + "baseResume")
-        personalResume = nil
-    }
-
     func version(for offer: JobOffer) -> ResumeVersion? {
-        versions.first { $0.id == offer.id }
+        tailored.first { $0.jobID == offer.id }?.version
     }
 
     func saveVersion(_ resume: ResumeDocument, for offer: JobOffer) throws -> ResumeVersion {
-        let version = ResumeVersion(
-            id: offer.id,
-            title: offer.title,
-            company: offer.company,
-            data: resume.data
-        )
-        var updatedVersions = versions.filter { $0.id != offer.id }
-        updatedVersions.insert(version, at: 0)
-        let serialized = try JSONEncoder().encode(updatedVersions)
-        defaults.set(serialized, forKey: prefix + "resumeVersions")
-        versions = updatedVersions
+        let version = ResumeVersion(id: offer.id, title: offer.title, company: offer.company, data: resume.data)
+        let record = TailoredResume(owner: profile.owner, version: version)
+        let index = tailored.firstIndex { $0.jobID == offer.id }
+        if let index { context.delete(tailored[index]) }
+        context.insert(record)
+        try persist()
+        if let index { tailored.remove(at: index) }
+        tailored.insert(record, at: 0)
         return version
     }
 }

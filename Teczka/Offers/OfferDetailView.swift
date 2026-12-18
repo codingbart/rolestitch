@@ -1,5 +1,6 @@
 import SafariServices
 import SwiftUI
+import UserNotifications
 
 struct OfferDetailView: View {
     @Environment(TeczkaStore.self) private var store
@@ -7,6 +8,9 @@ struct OfferDetailView: View {
     @State private var liveDescription: JobsAPI.JobDescription?
     @State private var descriptionFailed = false
     @State private var isLoadingDescription = false
+    @State private var editingApplication = false
+    @State private var confirmingRemoval = false
+    @State private var saveFailed = false
     let offer: JobOffer
 
     var body: some View {
@@ -19,32 +23,53 @@ struct OfferDetailView: View {
                         Label(offer.locationDetails, systemImage: "location")
                             .foregroundStyle(.secondary)
                     }
-                    Text(offer.originalURL == nil ? "Sample job" : (offer.id.hasPrefix("lever:") ? "Source: Lever" : "Source: Greenhouse"))
+                    if let stamp = offer.postedAt {
+                        let date = Date(timeIntervalSince1970: stamp / 1000)
+                        Text("Posted \(date.formatted(date: .abbreviated, time: .omitted))")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Text(offer.id.hasPrefix("lever:") ? "Source: Lever" : "Source: Greenhouse")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
 
-                if offer.originalURL != nil {
-                    if liveDescription?.isActive == false {
-                        Label("Archived job · This posting is no longer listed.", systemImage: "archivebox")
-                            .font(.subheadline)
-                            .foregroundStyle(Palette.coral)
-                    }
-                    JobMatchCard(offer: offer, items: store.resume?.careerProfileItems ?? [], demo: store.usesDemoResume)
-                        .id(store.resume?.data)
-                    liveContent
-                } else {
-                    Text(offer.description)
-                    VStack(alignment: .leading, spacing: 13) {
-                        Text("Requirements")
-                            .font(.title3.bold())
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(offer.requirements, id: \.self) { requirement in
-                            Label(requirement, systemImage: "smallcircle.filled.circle")
-                                .symbolRenderingMode(.hierarchical)
+                if let job = store.application(for: offer) {
+                    Button { editingApplication = true } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Application").font(.subheadline).foregroundStyle(.secondary)
+                                Label(job.stage.rawValue, systemImage: job.stage.symbol)
+                                    .font(.headline).foregroundStyle(Palette.lime)
+                                if let date = job.appliedAt {
+                                    Text("Applied \(date.formatted(date: .abbreviated, time: .omitted))")
+                                        .font(.footnote)
+                                }
+                                if let date = job.reminderDate, date > .now {
+                                    Label(date.formatted(), systemImage: "bell").font(.footnote)
+                                }
+                                if !job.notes.isEmpty {
+                                    Text(job.notes).lineLimit(2).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "square.and.pencil").foregroundStyle(Palette.lime)
                         }
+                        .padding(18)
+                        .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22))
                     }
+                    .buttonStyle(.plain)
+                    .sheet(isPresented: $editingApplication) { ApplicationEditor(offer: offer, job: job) }
                 }
+
+                if liveDescription?.isActive == false {
+                    Label("Archived job · This posting is no longer listed.", systemImage: "archivebox")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.coral)
+                }
+                JobMatchCard(offer: offer, items: store.resume?.careerProfileItems ?? [], demo: store.usesDemoResume,
+                             revision: liveDescription?.revision)
+                    .id(store.resume?.data)
+                liveContent
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(22)
@@ -54,7 +79,8 @@ struct OfferDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button {
-                store.toggleSaved(offer)
+                if store.isSaved(offer) { confirmingRemoval = true }
+                else { toggleSaved() }
             } label: {
                 Label(
                     store.isSaved(offer) ? "Remove from saved jobs" : "Save job",
@@ -62,26 +88,24 @@ struct OfferDetailView: View {
                 )
             }
         }
+        .confirmationDialog("Remove this application?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button("Remove from Saved", role: .destructive, action: toggleSaved)
+        } message: {
+            Text("This deletes the application, notes, attached copy and reminder. Resumes in My Resume are kept.")
+        }
+        .alert("Couldn’t Update Saved Jobs", isPresented: $saveFailed) { Button("OK", role: .cancel) {} }
         .safeAreaInset(edge: .bottom) {
-            Group {
+            VStack(spacing: 10) {
+                NavigationLink {
+                    ResumeGenerationView(offer: offer)
+                } label: {
+                    bottomAction("Generate Resume", symbol: "sparkles")
+                }
                 if offer.originalURL != nil {
-                    VStack(spacing: 10) {
-                        NavigationLink {
-                            ResumeGenerationView(offer: offer)
-                        } label: {
-                            bottomAction("Generate Resume", symbol: "sparkles")
-                        }
-                        Button("Open Original Posting", systemImage: "safari") {
-                            showsOriginal = true
-                        }
-                        .buttonStyle(.glass)
+                    Button("Open Original Posting", systemImage: "safari") {
+                        showsOriginal = true
                     }
-                } else {
-                    NavigationLink {
-                        ResumeGenerationView(offer: offer)
-                    } label: {
-                        bottomAction("Generate Resume", symbol: "sparkles")
-                    }
+                    .buttonStyle(.glass)
                 }
             }
             .buttonStyle(.plain)
@@ -90,13 +114,23 @@ struct OfferDetailView: View {
             .background(Palette.canvas)
         }
         .task {
-            if offer.originalURL != nil && liveDescription == nil { await loadDescription() }
+            if liveDescription == nil { await loadDescription() }
         }
         .fullScreenCover(isPresented: $showsOriginal) {
             if let url = offer.originalURL {
                 JobBrowser(url: url).ignoresSafeArea()
             }
         }
+    }
+
+    private func toggleSaved() {
+        let reminderID = store.application(for: offer)?.reminderID
+        do {
+            try store.toggleSaved(offer)
+            if let reminderID {
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [reminderID])
+            }
+        } catch { saveFailed = true }
     }
 
     @ViewBuilder

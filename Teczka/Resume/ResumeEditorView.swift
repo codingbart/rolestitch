@@ -61,7 +61,7 @@ struct ResumeEditorView: View {
             if let onSave {
                 onSave(document)
             } else {
-                store.saveResume(document)
+                try store.saveResume(document)
             }
             dismiss()
         } catch {

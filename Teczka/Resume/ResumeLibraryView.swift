@@ -46,7 +46,8 @@ struct ResumeLibraryView: View {
                 Button("Import JSON Resume", systemImage: "square.and.arrow.down") {
                     importing = true
                 }
-                if personalResume != nil {
+                if let personalResume {
+                    ResumePDFButton(document: personalResume)
                     Button("Export JSON Resume", systemImage: "square.and.arrow.up") {
                         exporting = true
                     }
@@ -104,7 +105,8 @@ struct ResumeLibraryView: View {
         }
         .confirmationDialog("Restore Sample Resume?", isPresented: $confirmingRestore, titleVisibility: .visible) {
             Button("Replace My Career Profile", role: .destructive) {
-                store.restoreDemoResume()
+                do { try store.saveResume(nil) }
+                catch { documentError = "Couldn’t restore the sample resume." }
             }
         } message: {
             Text("This replaces your career profile with sample data. Your saved resumes stay in the app.")
