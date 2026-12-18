@@ -3,6 +3,8 @@ import UniformTypeIdentifiers
 
 struct ResumeLibraryView: View {
     @Environment(TeczkaStore.self) private var store
+    @Environment(AutomaticSync.self) private var sync
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(OnboardingView.completedKey) private var onboarded = false
     @State private var editing = false
     @State private var importingPDF = false
@@ -18,34 +20,15 @@ struct ResumeLibraryView: View {
     var body: some View {
         List {
             Section {
-                if let resume = personalResume {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(resume.name).font(.headline)
-                        if let headline = resume.headline {
-                            Text(headline).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 5)
-                }
-                Button {
-                    editing = true
-                } label: {
-                    if personalResume == nil {
-                        Label("Create Career Profile", systemImage: "plus.circle")
-                    } else {
-                        Label("Edit Career Profile", systemImage: "pencil")
-                    }
-                }
-            } header: {
-                Text("Career Profile")
-            } footer: {
-                if personalResume == nil {
-                    Text("Add your experience once, then generate a resume for each job.")
-                }
+                profileCard
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             }
 
             Section("Resume Files") {
-                Button("Import PDF", systemImage: "doc.richtext") { importingPDF = true }
+                if personalResume != nil {
+                    Button("Import PDF", systemImage: "doc.richtext") { importingPDF = true }
+                }
                 Button("Import JSON Resume", systemImage: "square.and.arrow.down") {
                     importing = true
                 }
@@ -61,11 +44,21 @@ struct ResumeLibraryView: View {
             }
 
             Section("Account") {
-                NavigationLink("RoleStitch Pro") { ProView() }
+                NavigationLink { ProView() } label: { Label("RoleStitch Pro", systemImage: "sparkles") }
                 Button("Review Onboarding", systemImage: "list.bullet.rectangle") { onboarded = false }
-                NavigationLink("Data & Privacy") { PrivacyView() }
+                NavigationLink { PrivacyView() } label: { Label("Data & Privacy", systemImage: "hand.raised") }
                 if let owner = store.accountID {
-                    NavigationLink("Cloud Sync") { CloudSyncView(owner: owner) }
+                    NavigationLink {
+                        CloudSyncView(owner: owner)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("Cloud Sync", systemImage: sync.conflict ? "icloud.slash" : "icloud")
+                            if sync.enabled {
+                                Text(sync.status.isEmpty ? "Automatic sync on" : sync.status)
+                                    .font(.caption).foregroundStyle(sync.conflict ? Palette.coral : .secondary)
+                            }
+                        }
+                    }
                 } else {
                     AccountControl(title: "Sign In for Cloud Sync")
                 }
@@ -134,5 +127,57 @@ struct ResumeLibraryView: View {
         } message: {
             Text(documentError ?? "")
         }
+    }
+
+    private var profileCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("Career profile", systemImage: "person.text.rectangle.fill")
+                .font(.subheadline.weight(.semibold))
+            if let resume = personalResume {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(resume.name).font(.title.bold())
+                    if let headline = resume.headline, !headline.isEmpty {
+                        Text(headline).font(.subheadline)
+                    }
+                }
+                HStack(spacing: 16) {
+                    metric("Jobs saved", store.savedJobs.count)
+                    metric("Applied", store.savedJobs.filter(store.isApplied).count)
+                    metric("Resumes", store.versions.count)
+                }
+                Button("Edit Career Profile", systemImage: "pencil") { editing = true }
+                    .buttonStyle(.borderedProminent).tint(Palette.canvas).foregroundStyle(Palette.lime)
+            } else {
+                Text("One profile, many resumes.").font(.title.bold())
+                Text("Add your experience once, then tailor a resume to each job.")
+                    .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack { profileActions }
+                    VStack(alignment: .leading) { profileActions }
+                }
+            }
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(Palette.canvas)
+        .padding(20).padding(.top, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.lime, in: FolderShape())
+        .animation(reduceMotion ? nil : .snappy, value: personalResume != nil)
+    }
+
+    @ViewBuilder private var profileActions: some View {
+        Button("Import PDF", systemImage: "doc.richtext") { importingPDF = true }
+            .buttonStyle(.borderedProminent).tint(Palette.canvas).foregroundStyle(Palette.lime)
+        Button("Start manually") { editing = true }
+            .buttonStyle(.bordered).tint(Palette.canvas).accessibilityLabel("Create Career Profile")
+    }
+
+    private func metric(_ label: String, _ count: Int) -> some View {
+        VStack(alignment: .leading) {
+            Text(count, format: .number).font(.title2.bold()).contentTransition(.numericText())
+            Text(label).font(.caption)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
