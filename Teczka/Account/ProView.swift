@@ -114,14 +114,3 @@ struct ProView: View {
         } catch { message = "Purchase failed. Try again later." }
     }
 }
-
-struct PrivacyView: View {
-    var body: some View {
-        List {
-            Text("Clerk manages sign-in. Your profile, notes and saved matches stay on this device unless you upload a cloud copy to Supabase. You can delete that copy in Cloud Sync.")
-            Text("AI tools send selected profile excerpts and job details to the server and potentially Anthropic. PDF import sends all the text you approve, including contact details. Review it before sending.")
-            Text("The server stores usage counters by account. Apple handles billing. We verify subscription status against a token tied to your account.")
-            Text("Job searches send your query and filters to the server. Alerts can repeat saved searches in the background. Hidden jobs and application status stay on your device unless included in a cloud copy.")
-        }.navigationTitle("Data & Privacy")
-    }
-}
