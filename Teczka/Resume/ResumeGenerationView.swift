@@ -109,6 +109,7 @@ struct ResumeGenerationView: View {
             case .busy:
                 Text("AI is busy. Try again in a moment.").foregroundStyle(.secondary)
             case .limit:
+                NavigationLink("View Pro plans") { ProView() }
                 if let usage {
                     Text("Monthly limit of \(usage.limit) resumes reached. \(usage.resetText)")
                         .foregroundStyle(.secondary)

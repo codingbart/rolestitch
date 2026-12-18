@@ -17,10 +17,13 @@ struct JobFiltersView: View {
                 if !discovery.searches.isEmpty {
                     Section("Saved searches") {
                         ForEach(discovery.searches) { item in
-                            Button {
-                                finish(item.search)
-                            } label: {
-                                Label(item.name, systemImage: "bookmark")
+                            HStack {
+                                Button { finish(item.search) } label: {
+                                    Label(item.name, systemImage: "bookmark")
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .buttonStyle(.borderless)
+                                SearchAlarm(item: item)
                             }
                             .swipeActions {
                                 Button("Delete", role: .destructive) { discovery.delete(item) }

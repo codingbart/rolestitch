@@ -22,6 +22,11 @@ struct OffersView: View {
 
     init(savedOnly: Bool = false) {
         self.savedOnly = savedOnly
+        if !savedOnly {
+            let mode = UserDefaults.standard.string(forKey: "jobs.mode").flatMap(JobFilters.Mode.init)
+            let level = UserDefaults.standard.string(forKey: "jobs.level").flatMap(JobFilters.Level.init)
+            _filters = State(initialValue: JobFilters(level: level, mode: mode))
+        }
         let key = savedOnly ? "saved.specialties" : JobSpecialty.storageKey
         specialtyKey = key
         let stored = UserDefaults.standard.stringArray(forKey: key) ?? []
@@ -159,6 +164,12 @@ struct OffersView: View {
                 returningFromBackground = false
                 store.discovery.beginVisit()
                 Task { await loadJobs() }
+            }
+        }
+        .onChange(of: filters) {
+            if !savedOnly {
+                UserDefaults.standard.set(filters.mode?.rawValue, forKey: "jobs.mode")
+                UserDefaults.standard.set(filters.level?.rawValue, forKey: "jobs.level")
             }
         }
         .onChange(of: specialties) {

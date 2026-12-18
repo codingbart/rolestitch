@@ -172,3 +172,99 @@ final class TeczkaStore {
         return version
     }
 }
+
+struct CandidateSnapshot: Codable {
+    struct Application: Codable {
+        let job: JobOffer
+        let date: Date
+        let stage: String
+        let applied: Date?
+        let notes: String
+        let attached: Data?
+    }
+    struct Match: Codable {
+        let hash: Data
+        let revision: String?
+        let checks: Data
+        let date: Date
+    }
+    let resume: Data?
+    let applications: [Application]
+    let versions: [ResumeVersion]
+    let matches: [String: Match]
+}
+
+extension TeczkaStore {
+    var accountID: String? {
+        profile.owner.isEmpty ? nil : String(profile.owner.dropFirst("account.".count).dropLast())
+    }
+
+    func snapshot() throws -> Data {
+        let jobs = savedJobs.compactMap { offer -> CandidateSnapshot.Application? in
+            guard let job = application(for: offer) else { return nil }
+            return .init(job: offer, date: job.savedAt, stage: job.stageName, applied: job.appliedAt,
+                         notes: job.notes, attached: job.submittedResume)
+        }
+        let results = matches.mapValues {
+            CandidateSnapshot.Match(hash: $0.profileHash, revision: $0.revision, checks: $0.data, date: $0.checkedAt)
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(CandidateSnapshot(resume: personalResume?.data, applications: jobs,
+                                                    versions: versions, matches: results))
+    }
+
+    func restoreSnapshot(_ data: Data) throws -> [String] {
+        let snapshot = try JSONDecoder().decode(CandidateSnapshot.self, from: data)
+        let resume = try snapshot.resume.map(ResumeDocument.init(data:))
+        let owner = profile.owner
+        var restored: [String: TrackedJob] = [:]
+        for entry in snapshot.applications {
+            let id = entry.job.id
+            guard restored[id] == nil, entry.job.originalURL?.scheme == "https",
+                  ApplicationStage(rawValue: entry.stage) != nil else { throw CocoaError(.fileReadCorruptFile) }
+            let job = try TrackedJob(owner: owner, offer: entry.job, savedAt: entry.date)
+            job.stageName = entry.stage
+            job.notes = entry.notes
+            job.appliedAt = entry.applied
+            job.submittedResume = entry.attached
+            if let local = applications[id] {
+                job.reminderID = local.reminderID
+                job.reminderDate = local.reminderDate
+            }
+            restored[id] = job
+        }
+        let versions = try snapshot.versions.enumerated().map { index, version in
+            _ = try ResumeDocument(data: version.data)
+            return TailoredResume(owner: owner, version: version, updatedAt: Date.now.addingTimeInterval(-Double(index)))
+        }
+        for match in snapshot.matches.values {
+            _ = try JSONDecoder().decode([MatchResponse.Check].self, from: match.checks)
+        }
+        let removed = applications.compactMap { restored[$0.key] == nil ? $0.value.reminderID : nil }
+        applications.values.forEach { context.delete($0) }
+        tailored.forEach { context.delete($0) }
+        restored.values.forEach { context.insert($0) }
+        versions.forEach { context.insert($0) }
+        var results: [String: SavedMatch] = [:]
+        for (id, value) in snapshot.matches {
+            let match = matches[id] ?? SavedMatch(key: owner + "match." + id, profileHash: value.hash,
+                                                   revision: value.revision, data: value.checks)
+            if matches[id] == nil { context.insert(match) }
+            match.profileHash = value.hash
+            match.revision = value.revision
+            match.data = value.checks
+            match.checkedAt = value.date
+            results[id] = match
+        }
+        for (id, match) in matches where results[id] == nil { context.delete(match) }
+        profile.resumeData = snapshot.resume
+        try persist()
+        personalResume = resume
+        savedJobs = snapshot.applications.map(\.job)
+        applications = restored
+        tailored = versions
+        matches = results
+        return removed
+    }
+}

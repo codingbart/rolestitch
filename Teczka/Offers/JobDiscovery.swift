@@ -26,6 +26,7 @@ struct SavedSearch: Identifiable, Codable {
     let id: UUID
     let name: String
     let search: JobSearch
+    var alertSince: Date?
 }
 
 struct HiddenJob: Identifiable, Codable {
@@ -75,6 +76,17 @@ final class JobDiscovery {
         guard !title.isEmpty else { return }
         searches.insert(SavedSearch(id: UUID(), name: title, search: search), at: 0)
         defaults.set(try? JSONEncoder().encode(searches), forKey: prefix + "searches")
+    }
+
+    func setAlert(_ id: UUID, since: Date?) {
+        guard let index = searches.firstIndex(where: { $0.id == id }) else { return }
+        searches[index].alertSince = since
+        defaults.set(try? JSONEncoder().encode(searches), forKey: prefix + "searches")
+    }
+
+    func reloadSearches() {
+        if let data = defaults.data(forKey: prefix + "searches"),
+           let saved = try? JSONDecoder().decode([SavedSearch].self, from: data) { searches = saved }
     }
 
     func delete(_ search: SavedSearch) {

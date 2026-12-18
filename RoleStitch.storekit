@@ -1,0 +1,31 @@
+{
+  "identifier": "435BF59B",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": { "_locale": "en_US", "_storefront": "POL", "_failTransactionsEnabled": false },
+  "subscriptionGroups": [{
+    "id": "15627389",
+    "localizations": [],
+    "name": "RoleStitch Pro",
+    "subscriptions": [{
+      "adHocOffers": [],
+      "codeOffers": [],
+      "displayPrice": "19.99",
+      "familyShareable": false,
+      "groupNumber": 1,
+      "internalID": "7248193001",
+      "introductoryOffer": null,
+      "localizations": [{
+        "description": "More matches, imports, tailored resumes and interview practice.",
+        "displayName": "RoleStitch Pro Monthly",
+        "locale": "en_US"
+      }],
+      "productID": "pl.teczka.app.pro.monthly",
+      "recurringSubscriptionPeriod": "P1M",
+      "referenceName": "Pro Monthly",
+      "subscriptionGroupID": "15627389",
+      "type": "RecurringSubscription"
+    }]
+  }],
+  "version": { "major": 3, "minor": 0 }
+}

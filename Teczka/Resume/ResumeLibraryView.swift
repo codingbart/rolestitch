@@ -3,7 +3,9 @@ import UniformTypeIdentifiers
 
 struct ResumeLibraryView: View {
     @Environment(TeczkaStore.self) private var store
+    @AppStorage(OnboardingView.completedKey) private var onboarded = false
     @State private var editing = false
+    @State private var importingPDF = false
     @State private var importing = false
     @State private var exporting = false
     @State private var confirmingRestore = false
@@ -43,6 +45,7 @@ struct ResumeLibraryView: View {
             }
 
             Section("Resume Files") {
+                Button("Import PDF", systemImage: "doc.richtext") { importingPDF = true }
                 Button("Import JSON Resume", systemImage: "square.and.arrow.down") {
                     importing = true
                 }
@@ -54,6 +57,17 @@ struct ResumeLibraryView: View {
                     Button("Restore Sample Resume", systemImage: "arrow.counterclockwise") {
                         confirmingRestore = true
                     }
+                }
+            }
+
+            Section("Account") {
+                NavigationLink("RoleStitch Pro") { ProView() }
+                Button("Review Onboarding", systemImage: "list.bullet.rectangle") { onboarded = false }
+                NavigationLink("Data & Privacy") { PrivacyView() }
+                if let owner = store.accountID {
+                    NavigationLink("Cloud Sync") { CloudSyncView(owner: owner) }
+                } else {
+                    AccountControl(title: "Sign In for Cloud Sync")
                 }
             }
 
@@ -78,6 +92,7 @@ struct ResumeLibraryView: View {
         .background(Palette.canvas.ignoresSafeArea())
         .navigationTitle("My Resume")
         .toolbar { AccountControl() }
+        .sheet(isPresented: $importingPDF) { PDFImportView() }
         .sheet(isPresented: $editing) {
             ResumeEditorView(document: personalResume)
         }

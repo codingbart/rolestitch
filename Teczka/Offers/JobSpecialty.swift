@@ -50,7 +50,7 @@ enum JobSpecialty: String, CaseIterable, Codable {
         case .technology:
             return has("software", "it", "technology", "developer", "programmer", "systems engineer", "solutions engineer", "technical support", "technical architect", "engineering manager", "informatyk", "programista") || Self.technologyRoles.contains { $0.matches(title) }
         case .marketing:
-            return has("marketing", "sales", "account executive", "account manager", "business development", "growth manager", "copywriter", "commercial manager", "social media", "sprzedaż", "sprzedawca", "handlowiec")
+            return has("marketing", "sales", "account executive", "account manager", "business development", "growth manager", "copywriter", "commercial manager", "social media", "sprzedaż", "sprzedawca", "handlowiec", "handlowy", "handlowa")
         case .finance:
             return has("finance", "financial", "accounting", "accountant", "audit", "auditor", "tax", "payroll", "treasury", "controller", "accounts payable", "accounts receivable", "banking", "credit", "księgowy", "księgowa", "finanse")
         case .health:
@@ -60,9 +60,9 @@ enum JobSpecialty: String, CaseIterable, Codable {
         case .construction:
             return has("construction", "civil engineer", "site manager", "site engineer", "building engineer", "electrician", "carpenter", "plumber", "surveyor", "estimator", "budowa", "budowy", "elektryk")
         case .hospitality:
-            return has("hospitality", "hotel", "restaurant", "chef", "cook", "barista", "bartender", "front desk", "waiter", "waitress", "housekeeping", "kitchen", "concierge", "food and beverage", "sous chef", "kelner", "kucharz")
+            return has("hospitality", "hotel", "restaurant", "chef", "cook", "barista", "bartender", "front desk", "waiter", "waitress", "housekeeping", "kitchen", "concierge", "food and beverage", "sous chef", "kelner", "kucharz", "recepcjonista", "recepcjonistka")
         case .retail:
-            return has("retail", "store manager", "store associate", "sales associate", "keyholder", "key holder", "cashier", "merchandiser", "sklep", "kasjer")
+            return has("retail", "store manager", "store associate", "sales associate", "keyholder", "key holder", "cashier", "merchandiser", "sklep", "kasjer", "kasjerka", "sprzedawca", "sprzedawczyni", "hali")
         case .education:
             return has("education", "teacher", "teaching", "educator", "tutor", "instructor", "pedagogy", "curriculum", "instructional designer", "nauczyciel", "lektor")
         case .admin:

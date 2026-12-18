@@ -1,5 +1,6 @@
 import ClerkKit
 import Foundation
+import StoreKit
 
 struct JobsAPI {
     struct Query: Equatable, Codable {
@@ -18,7 +19,7 @@ struct JobsAPI {
         let nextCursor: String?
     }
 
-    func fetchFeed(query: Query, cursor: String?) async throws -> Feed {
+    func fetchFeed(query: Query, cursor: String?, after: Date? = nil) async throws -> Feed {
         var url = try endpoint(path: ["jobs"])
         var params = [URLQueryItem(name: "region", value: query.region)]
         if !query.search.isEmpty { params.append(URLQueryItem(name: "q", value: query.search)) }
@@ -31,6 +32,9 @@ struct JobsAPI {
         if let age = filters.age { params.append(URLQueryItem(name: "days", value: String(age.rawValue))) }
         for company in filters.companies.sorted() {
             params.append(URLQueryItem(name: "company", value: company))
+        }
+        if let after {
+            params.append(URLQueryItem(name: "after", value: String(Int(after.timeIntervalSince1970 * 1000))))
         }
         if let cursor { params.append(URLQueryItem(name: "cursor", value: cursor)) }
         url.append(queryItems: params)
@@ -47,11 +51,26 @@ struct JobsAPI {
         try await analyze("generate-resume", job: job, items: items)
     }
 
+    struct Interview: Decodable {
+        struct Item: Decodable { let question: String; let tip: String }
+        let questions: [Item]
+        let usage: AIUsage
+    }
+
+    func interview(_ job: JobOffer, items: [CareerProfileItem]) async throws -> Interview {
+        try await analyze("interview", job: job, items: items)
+    }
+
     func match(_ job: JobOffer, items: [CareerProfileItem]) async throws -> MatchResponse {
         try await analyze("match", job: job, items: items)
     }
 
     private func analyze<Value: Decodable>(_ path: String, job: JobOffer, items: [CareerProfileItem]) async throws -> Value {
+        let body = try JSONEncoder().encode(GenerationRequest(jobID: job.id, items: items))
+        return try await aiRequest(path, body: body)
+    }
+
+    private func aiRequest<Value: Decodable>(_ path: String, body: Data) async throws -> Value {
         let url = try endpoint(path: [path])
         var request = URLRequest(url: url, timeoutInterval: 125)
         guard ClerkConfiguration.publishableKey != nil,
@@ -59,9 +78,12 @@ struct JobsAPI {
             throw APIError.signInRequired
         }
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let receipt = await Self.proReceipt() {
+            request.setValue(receipt, forHTTPHeaderField: "X-Apple-Transaction")
+        }
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(GenerationRequest(jobID: job.id, items: items))
+        request.httpBody = body
         return try await send(request)
     }
 
@@ -83,6 +105,7 @@ struct JobsAPI {
             if issue.error == "usage_limit", let usage = issue.usage { throw APIError.limit(usage) }
             if issue.error == "generation_busy" { throw APIError.busy }
         }
+        if (response as? HTTPURLResponse)?.statusCode == 409 { throw APIError.conflict }
         if (response as? HTTPURLResponse)?.statusCode == 401 { throw APIError.signInRequired }
         guard let response = response as? HTTPURLResponse,
               (200..<300).contains(response.statusCode) else {
@@ -127,6 +150,7 @@ struct JobsAPI {
     enum APIError: Error {
         case limit(AIUsage)
         case busy
+        case conflict
         case signInRequired
         case missingServer
         case unavailable
@@ -171,5 +195,75 @@ struct JobsAPI {
                 inPoland: inPoland, level: level, postedAt: postedAt, firstSeen: firstSeen, revision: revision
             )
         }
+    }
+}
+
+struct CloudCopy: Codable {
+    var owner: String?
+    var version: String?
+    var payload: Data?
+    var updatedAt: String?
+
+    enum CodingKeys: CodingKey { case owner, version, payload, updatedAt }
+
+    func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encode(owner, forKey: .owner)
+        try fields.encode(version, forKey: .version)
+        try fields.encodeIfPresent(payload, forKey: .payload)
+    }
+}
+
+extension JobsAPI {
+    @MainActor
+    func cloud(_ method: String, owner: String, version: String? = nil, data: Data? = nil) async throws -> CloudCopy {
+        guard ClerkConfiguration.publishableKey != nil, Clerk.shared.user?.id == owner,
+              let token = try await Clerk.shared.auth.getToken(), Clerk.shared.user?.id == owner else {
+            throw APIError.signInRequired
+        }
+        var request = URLRequest(url: try endpoint(path: ["profile"]), cachePolicy: .reloadIgnoringLocalCacheData)
+        request.httpMethod = method
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        if method != "GET" {
+            request.httpBody = try JSONEncoder().encode(CloudCopy(owner: owner, version: version, payload: data))
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return try await send(request)
+    }
+}
+
+extension JobsAPI {
+    func extractResume(_ text: String) async throws -> Data {
+        struct Imported: Decodable {
+            struct Entry: Codable {
+                let name, label, email, phone, url, summary, position, startDate, endDate: String?
+                let description, institution, area, studyType: String?
+                let keywords, highlights: [String]?
+            }
+            struct Resume: Codable {
+                let basics: Entry
+                let work, skills, projects, education: [Entry]
+            }
+            let resume: Resume
+        }
+        let result: Imported = try await aiRequest("import-resume", body: JSONEncoder().encode(["text": text]))
+        return try JSONEncoder().encode(result.resume)
+    }
+}
+
+extension JobsAPI {
+    @MainActor private static func proReceipt() async -> String? {
+        guard let owner = Clerk.shared.user?.id, let receipt = await ProPlan.entitlement(owner) else { return nil }
+        guard case .verified(let transaction) = receipt, transaction.environment != .xcode else { return nil }
+        return receipt.jwsRepresentation
+    }
+
+    @MainActor func subscriptionsAvailable(_ owner: String) async throws -> Bool {
+        struct Account: Decodable { let userId: String; let subscriptions: Bool? }
+        guard let token = try await Clerk.shared.auth.getToken() else { return false }
+        var request = URLRequest(url: try endpoint(path: ["me"]))
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let account: Account = try await send(request)
+        return account.userId == owner && account.subscriptions == true
     }
 }

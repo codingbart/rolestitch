@@ -8,6 +8,7 @@ struct JobMatchCard: View {
     let items: [CareerProfileItem]
     let demo: Bool
     let revision: String?
+    @State private var limited = false
     @State private var loading = false
     @State private var failure: String?
     @State private var saved: SavedMatch?
@@ -48,6 +49,7 @@ struct JobMatchCard: View {
                     Text(demo ? "Try it with sample data. Add your own profile in My Resume." :
                         "Profile excerpts and the job posting may be sent to Anthropic for comparison. Separate contact fields stay on your device.")
                 }
+                if limited { NavigationLink("View Pro plans") { ProView() } }
                 Button(failure != nil || result != nil ? "Retry Match" : "Check Match") {
                     loading = true
                 }
@@ -63,6 +65,7 @@ struct JobMatchCard: View {
             guard loading else { return }
             defer { loading = false }
             failure = nil
+            limited = false
             do {
                 let response = try await JobsAPI().match(offer, items: items)
                 try Task.checkCancellation()
@@ -72,6 +75,7 @@ struct JobMatchCard: View {
                     saveFailed = false
                 } catch { saveFailed = true }
             } catch JobsAPI.APIError.limit(let usage) {
+                limited = true
                 failure = "Daily limit of \(usage.limit) matches reached. \(usage.resetText)"
             } catch JobsAPI.APIError.busy {
                 failure = "AI is busy. Try again in a moment."

@@ -2,6 +2,7 @@ import ClerkKit
 import ClerkKitUI
 import SwiftUI
 import SwiftData
+import BackgroundTasks
 
 @main
 struct TeczkaApp: App {
@@ -21,40 +22,45 @@ struct TeczkaApp: App {
             AccountRoot()
                 .environment(clerk)
                 .environment(\.clerkTheme, .roleStitch)
+                .task { await ProPlan.listen() }
                 .tint(Palette.lime)
                 .preferredColorScheme(.dark)
         }
+        .backgroundTask(.appRefresh(SearchAlerts.identifier)) { await SearchAlerts.run() }
     }
 }
 
 private struct AccountRoot: View {
     @Environment(Clerk.self) private var clerk: Clerk?
-    @AppStorage(OnboardingView.completedKey) private var onboarded = false
-
     var body: some View {
-        ZStack {
-            if onboarded {
-                RoleStitchTabs(userID: clerk?.user?.id)
-                    .id(clerk?.user?.id)
-                    .transition(.opacity)
-            } else {
-                OnboardingView()
-                    .transition(.opacity)
-            }
-        }
-        .animation(.default, value: onboarded)
+        RoleStitchTabs(userID: clerk?.user?.id)
+            .id(clerk?.user?.id)
     }
 }
 
 private struct RoleStitchTabs: View {
+    @Environment(\.scenePhase) private var scenePhase
     let userID: String?
+    @AppStorage(OnboardingView.completedKey) private var onboarded = false
     @State private var store: TeczkaStore?
     @State private var failed = false
 
     var body: some View {
         Group {
             if let store {
-                tabs.environment(store)
+                Group {
+                    if onboarded { tabs } else { OnboardingView() }
+                }
+                .environment(store)
+                .onChange(of: scenePhase, initial: true) {
+                    if scenePhase == .active {
+                        UserDefaults.standard.set(userID ?? "", forKey: "alerts.active")
+                        store.discovery.reloadSearches()
+                    } else if scenePhase == .background && store.discovery.searches.contains(where: { $0.alertSince != nil }) {
+                        SearchAlerts.schedule()
+                    }
+                }
+                .animation(.default, value: onboarded)
             } else if failed {
                 ContentUnavailableView {
                     Label("Couldn’t Open Your Data", systemImage: "externaldrive.badge.exclamationmark")

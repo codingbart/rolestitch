@@ -7,7 +7,12 @@ struct OnboardingView: View {
     @Environment(Clerk.self) private var clerk: Clerk?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Self.completedKey) private var completed = false
-    @State private var step = Step.welcome
+    @SceneStorage("onboarding.step") private var step = Step.welcome
+    @Environment(TeczkaStore.self) private var store
+    @State private var mode: JobFilters.Mode?
+    @State private var level: JobFilters.Level?
+    @State private var importing = false
+    @State private var editing = false
     @State private var forward = true
     @State private var specialties: Set<JobSpecialty>
     @State private var region: JobRegion
@@ -15,13 +20,15 @@ struct OnboardingView: View {
     @AccessibilityFocusState private var titleFocused: Bool
 
     private enum Step: Int, CaseIterable {
-        case welcome, specialties, region
+        case welcome, specialties, region, profile
     }
 
     init() {
         // Start from filters picked before onboarding existed.
         let defaults = UserDefaults.standard
         let stored = defaults.stringArray(forKey: JobSpecialty.storageKey) ?? []
+        _mode = State(initialValue: defaults.string(forKey: "jobs.mode").flatMap(JobFilters.Mode.init))
+        _level = State(initialValue: defaults.string(forKey: "jobs.level").flatMap(JobFilters.Level.init))
         _specialties = State(initialValue: Set(stored.compactMap(JobSpecialty.init(rawValue:))))
         _region = State(initialValue: defaults.string(forKey: JobRegion.storageKey)
             .flatMap(JobRegion.init(rawValue:)) ?? .all)
@@ -36,6 +43,7 @@ struct OnboardingView: View {
                     case .welcome: welcome
                     case .specialties: specialtyPicker
                     case .region: regionPicker
+                    case .profile: profilePicker
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -47,6 +55,17 @@ struct OnboardingView: View {
             .id(step)
             .transition(reduceMotion ? .opacity : .push(from: forward ? .trailing : .leading))
         }
+        .onAppear {
+            let defaults = UserDefaults.standard
+            if step == .profile {
+                specialties = Set((defaults.stringArray(forKey: "onboarding.draft.roles") ?? []).compactMap(JobSpecialty.init))
+                region = defaults.string(forKey: "onboarding.draft.region").flatMap(JobRegion.init) ?? .all
+                mode = defaults.string(forKey: "onboarding.draft.mode").flatMap(JobFilters.Mode.init)
+                level = defaults.string(forKey: "onboarding.draft.level").flatMap(JobFilters.Level.init)
+            }
+        }
+        .sheet(isPresented: $importing) { PDFImportView() }
+        .sheet(isPresented: $editing) { ResumeEditorView(document: store.usesDemoResume ? nil : store.resume) }
         .safeAreaInset(edge: .bottom) { actions }
         // The bottom button outlives each step, so VoiceOver would stay on it.
         .onChange(of: step) { titleFocused = true }
@@ -174,6 +193,27 @@ struct OnboardingView: View {
                 }
             }
 
+            VStack(alignment: .leading) {
+                Text("Work mode").font(.headline)
+                Picker("Work mode", selection: $mode) {
+                    Text("Any").tag(nil as JobFilters.Mode?)
+                    ForEach(JobFilters.Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+                Text("Experience").font(.headline).padding(.top)
+                Picker("Experience", selection: $level) {
+                    Text("Any").tag(nil as JobFilters.Level?)
+                    ForEach(JobFilters.Level.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+            }
+        }
+    }
+
+    private var profilePicker: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            title("Build your profile", subtitle: "Add your experience now or come back to My Resume later.")
+            if !store.usesDemoResume, let resume = store.resume {
+                Label(resume.name, systemImage: "checkmark.circle.fill").foregroundStyle(Palette.lime)
+            }
             if clerk != nil && clerk?.user == nil {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("AI tools need an account", systemImage: "sparkles")
@@ -188,18 +228,24 @@ struct OnboardingView: View {
                 .padding(18)
                 .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22))
             }
+            Button("Import PDF", systemImage: "doc.richtext") { importing = true }.buttonStyle(.glass)
+            Button("Enter manually", systemImage: "pencil") { editing = true }.buttonStyle(.glass)
+            if clerk?.user == nil {
+                Text("Guest profiles stay on this device and are separate from signed-in accounts.")
+                    .foregroundStyle(.secondary).font(.footnote)
+            }
         }
     }
 
     private var actions: some View {
         Button {
-            if step == .region {
+            if step == .profile {
                 finish(saving: true)
             } else {
                 move(to: step.rawValue + 1)
             }
         } label: {
-            Text(step == .welcome ? "Get Started" : step == .region ? "Show Jobs" : "Continue")
+            Text(step == .welcome ? "Get Started" : step == .profile ? "Show Jobs" : "Continue")
                 .font(.headline)
                 .foregroundStyle(Palette.canvas)
                 .frame(maxWidth: .infinity, minHeight: 54)
@@ -263,6 +309,13 @@ struct OnboardingView: View {
 
     private func move(to index: Int) {
         guard let next = Step(rawValue: index) else { return }
+        if next == .profile {
+            let defaults = UserDefaults.standard
+            defaults.set(specialties.map(\.rawValue), forKey: "onboarding.draft.roles")
+            defaults.set(region.rawValue, forKey: "onboarding.draft.region")
+            defaults.set(mode?.rawValue, forKey: "onboarding.draft.mode")
+            defaults.set(level?.rawValue, forKey: "onboarding.draft.level")
+        }
         forward = next.rawValue > step.rawValue
         // Let the outgoing step pick up the new direction before it is removed.
         Task { withAnimation(.snappy) { step = next } }
@@ -272,8 +325,11 @@ struct OnboardingView: View {
         if saving {
             let defaults = UserDefaults.standard
             defaults.set(specialties.map(\.rawValue).sorted(), forKey: JobSpecialty.storageKey)
+            defaults.set(mode?.rawValue, forKey: "jobs.mode")
+            defaults.set(level?.rawValue, forKey: "jobs.level")
             defaults.set(region.rawValue, forKey: JobRegion.storageKey)
         }
+        step = .welcome
         completed = true
     }
 }

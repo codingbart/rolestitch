@@ -16,6 +16,7 @@ struct JobOffer: Codable, Identifiable {
 
     var sourceName: String {
         switch id.split(separator: ":").first {
+        case "smart": "SmartRecruiters"
         case "ashby": "Ashby"
         case "lever": "Lever"
         default: "Greenhouse"

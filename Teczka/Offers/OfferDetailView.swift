@@ -69,6 +69,13 @@ struct OfferDetailView: View {
                 JobMatchCard(offer: offer, items: store.resume?.careerProfileItems ?? [], demo: store.usesDemoResume,
                              revision: liveDescription?.revision)
                     .id(store.resume?.data)
+                NavigationLink {
+                    InterviewView(offer: offer)
+                } label: {
+                    Label("Interview Prep", systemImage: "bubble.left.and.bubble.right")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
                 liveContent
             }
             .frame(maxWidth: .infinity, alignment: .leading)
