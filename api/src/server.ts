@@ -1,3 +1,4 @@
+import { deletionEvent } from "./deletion.ts";
 import { canSell, hasPro } from "./subscriptions.ts";
 import { importResume } from "./importResume.ts";
 import { profileRequest } from "./profile.ts";
@@ -21,6 +22,11 @@ createServer(async (request, response) => {
   };
 
   const url = URL.parse(request.url ?? "/", "http://localhost");
+  if (url?.pathname === "/clerk/events" && request.method === "POST") {
+    try { send(await deletionEvent(request), {}); }
+    catch { send(503, {}); }
+    return;
+  }
   const account = request.method === "GET" && url?.pathname === "/me";
   const analysis = request.method === "POST" && url && ["/generate-resume", "/match", "/interview", "/import-resume"].includes(url.pathname);
   const profile = url?.pathname === "/profile" && ["GET", "PUT", "DELETE"].includes(request.method ?? "");
@@ -103,6 +109,7 @@ if (db) {
   async function refresh() {
     try {
       await syncJobs();
+      if (db) await db`delete from rolestitch.ai_usage where resets_at <= now()`;
     } catch (error) {
       console.error("Job sync failed", (error as NodeJS.ErrnoException).code);
     } finally {

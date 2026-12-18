@@ -132,3 +132,35 @@ test("profile backups are isolated, reject stale writes and support deletion", {
   assert.equal((await request("DELETE", changed.body.version)).status, 200);
   assert.deepEqual((await request("GET")).body, {});
 });
+
+test("only signed Clerk deletion events erase the selected account and retries are safe", { skip }, async t => {
+  const { db } = await import("../src/database.ts");
+  const { deletionEvent } = await import("../src/deletion.ts");
+  const { createHmac, randomBytes } = await import("node:crypto");
+  const { Readable } = await import("node:stream");
+  const owner = crypto.randomUUID();
+  const key = randomBytes(32);
+  process.env.CLERK_WEBHOOK_SIGNING_SECRET = "whsec_" + key.toString("base64");
+  t.after(async () => {
+    delete process.env.CLERK_WEBHOOK_SIGNING_SECRET;
+    await db`delete from rolestitch.profiles where owner in (${owner}, ${owner+"2"})`;
+    await db`delete from rolestitch.ai_usage where owner = ${owner}`;
+  });
+  await db`insert into rolestitch.profiles(owner,payload) values (${owner},'e30='),(${owner+"2"},'e30=')`;
+  await db`insert into rolestitch.ai_usage(owner,operation,resets_at,used) values (${owner},'match',now(),1)`;
+  const send = async valid => {
+    const body = JSON.stringify({ type: "user.deleted", data: { id: owner, deleted: true } });
+    const input = Readable.from([Buffer.from(body)]);
+    const time = String(Math.floor(Date.now()/1000));
+    const signature = createHmac("sha256", key).update("evt."+time+"."+body).digest("base64");
+    input.headers = { "svix-id":"evt", "svix-timestamp":time, "svix-signature":valid ? "v1,"+signature : "v1,invalid" };
+    return deletionEvent(input);
+  };
+  assert.equal(await send(false), 400);
+  assert.equal((await db`select owner from rolestitch.profiles where owner = ${owner}`).length, 1);
+  assert.equal(await send(true), 200);
+  assert.equal(await send(true), 200);
+  assert.equal((await db`select owner from rolestitch.profiles where owner = ${owner}`).length, 0);
+  assert.equal((await db`select owner from rolestitch.ai_usage where owner = ${owner}`).length, 0);
+  assert.equal((await db`select owner from rolestitch.profiles where owner = ${owner+"2"}`).length, 1);
+});
