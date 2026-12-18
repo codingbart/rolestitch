@@ -13,12 +13,28 @@
 
 /* Begin PBXFileReference section */
 		100000000000000000000005 /* Teczka.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Teczka.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		300000000000000000000001 /* TeczkaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TeczkaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXContainerItemProxy section */
+		300000000000000000000008 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 100000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 100000000000000000000006;
+			remoteInfo = Teczka;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		100000000000000000000003 /* Teczka */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Teczka;
+			sourceTree = "<group>";
+		};
+		300000000000000000000002 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +49,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		300000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -40,6 +63,7 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000003 /* Teczka */,
+				300000000000000000000002 /* Tests */,
 				100000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -48,6 +72,7 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000005 /* Teczka.app */,
+				300000000000000000000001 /* TeczkaTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -79,12 +104,38 @@
 			productReference = 100000000000000000000005 /* Teczka.app */;
 			productType = "com.apple.product-type.application";
 		};
+		300000000000000000000006 /* TeczkaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 300000000000000000000011 /* Build configuration list for PBXNativeTarget "TeczkaTests" */;
+			buildPhases = (
+				300000000000000000000003 /* Sources */,
+				300000000000000000000004 /* Frameworks */,
+				300000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				300000000000000000000007 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				300000000000000000000002 /* Tests */,
+			);
+			name = TeczkaTests;
+			productName = TeczkaTests;
+			productReference = 300000000000000000000001 /* TeczkaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		100000000000000000000001 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
+				TargetAttributes = {
+					300000000000000000000006 = {
+						TestTargetID = 100000000000000000000006;
+					};
+				};
 			};
 			buildConfigurationList = 100000000000000000000011 /* Build configuration list for PBXProject "Teczka" */;
 			developmentRegion = en;
@@ -104,12 +155,20 @@
 			projectRoot = "";
 			targets = (
 				100000000000000000000006 /* Teczka */,
+				300000000000000000000006 /* TeczkaTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		100000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		300000000000000000000005 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -126,7 +185,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		300000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		300000000000000000000007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 100000000000000000000006 /* Teczka */;
+			targetProxy = 300000000000000000000008 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		100000000000000000000013 /* Debug */ = {
@@ -192,6 +266,40 @@
 			};
 			name = Release;
 		};
+		300000000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = pl.teczka.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Teczka.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Teczka";
+			};
+			name = Debug;
+		};
+		300000000000000000000010 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = pl.teczka.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Teczka.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Teczka";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -209,6 +317,15 @@
 			buildConfigurations = (
 				100000000000000000000015 /* Debug */,
 				100000000000000000000016 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		300000000000000000000011 /* Build configuration list for PBXNativeTarget "TeczkaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				300000000000000000000009 /* Debug */,
+				300000000000000000000010 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

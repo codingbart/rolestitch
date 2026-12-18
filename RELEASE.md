@@ -2,7 +2,7 @@
 
 ## Local validation
 
-1. Use a disposable PostgreSQL database for tests. Set `TEST_DATABASE_URL` independently from the application database. Run `npm --prefix api run typecheck` and `npm --prefix api test`.
+1. Use a disposable PostgreSQL database for tests. Set `TEST_DATABASE_URL` independently from the application database. Run `npm --prefix api run typecheck` and `npm --prefix api test`. Run the iOS unit tests with the shared `Teczka` scheme (Product > Test).
 2. From `api`, check that `.env` points to local PostgreSQL. Run `node --env-file=.env src/migrate.ts` and `npm run start:local`. The regular migration script reads the hosted environment.
 3. Open `Teczka.xcodeproj`. Use the shared `Teczka` scheme on an iOS 26+ simulator with the Debug launch argument `RoleStitchLocalAPI`. Release defaults to Railway.
 4. Review onboarding, change filters, save a search and enable its bell. Verify alert delivery on a physical device with Background App Refresh enabled. Delivery time varies.

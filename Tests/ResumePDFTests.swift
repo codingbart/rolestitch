@@ -1,10 +1,10 @@
-// swiftc -swift-version 6 Teczka/Resume/{ResumeDocument,ResumePDF}.swift Tests/ResumePDFTests.swift -o /tmp/pdf-tests && /tmp/pdf-tests
 import Foundation
+import Testing
+@testable import Teczka
 import PDFKit
 
-@main
 struct ResumePDFTests {
-    static func main() throws {
+    @Test func pdf() throws {
         let source = Data(#"""
         {
           "basics": {
@@ -31,13 +31,13 @@ struct ResumePDFTests {
         for style in ResumeTemplate.allCases {
             let bytes = try style.render(resume)
             let pdf = PDFDocument(data: bytes)!
-            precondition(pdf.pageCount == 1 && resume.data == source)
+            #expect(pdf.pageCount == 1 && resume.data == source)
             let text = pdf.string ?? ""
             for expected in [resume.name, "Łódź", "lucja@example.com", "VoiceOver", "MapKit",
                              "https://example.com/walk", "Polish", "Example University"] {
-                precondition(text.contains(expected), "Missing \(expected)")
+                #expect(text.contains(expected), "Missing \(expected)")
             }
-            precondition(!text.contains("DO_NOT_PRINT"))
+            #expect(!text.contains("DO_NOT_PRINT"))
             if let directory = CommandLine.arguments.dropFirst().first {
                 try bytes.write(to: URL(fileURLWithPath: directory).appendingPathComponent(style.rawValue + ".pdf"))
             }
@@ -47,17 +47,17 @@ struct ResumePDFTests {
                               + "\nLast line of summary", "highlights": (1...80).map { "Achievement #\($0)." }]]
             let long = try ResumeDocument(data: JSONSerialization.data(withJSONObject: fields))
             let pages = PDFDocument(data: try style.render(long))!
-            precondition(pages.pageCount > 2)
+            #expect(pages.pageCount > 2)
             let output = pages.string ?? ""
-            precondition(output.contains("Last line of summary") && output.contains("Example University"))
-            for index in 1...80 { precondition(output.contains("Achievement #\(index).")) }
+            #expect(output.contains("Last line of summary") && output.contains("Example University"))
+            for index in 1...80 { #expect(output.contains("Achievement #\(index).")) }
             for index in 0..<pages.pageCount {
                 let page = pages.page(at: index)!
-                precondition(page.numberOfCharacters > 0)
+                #expect(page.numberOfCharacters > 0)
                 let bounds = page.bounds(for: .mediaBox).insetBy(dx: 38, dy: 38)
                 for character in 0..<page.numberOfCharacters {
                     let rect = page.characterBounds(at: character)
-                    if !rect.isEmpty { precondition(bounds.contains(rect), "Outside margins: \(rect)") }
+                    if !rect.isEmpty { #expect(bounds.contains(rect), "Outside margins: \(rect)") }
                 }
             }
             print("\(style.rawValue) passed, including \(pages.pageCount) pages of overflow.")
