@@ -1,10 +1,12 @@
 import Foundation
+import CryptoKit
 import Observation
 import SwiftData
 
 @MainActor
 @Observable
 final class TeczkaStore {
+    private(set) var changes = 0
     let discovery: JobDiscovery
     private var matches: [String: SavedMatch] = [:]
     private let context: ModelContext
@@ -124,7 +126,7 @@ final class TeczkaStore {
     func isSaved(_ offer: JobOffer) -> Bool { application(for: offer) != nil }
 
     func persist() throws {
-        do { try context.save() }
+        do { try context.save(); changes += 1 }
         catch {
             context.rollback()
             throw error
@@ -266,5 +268,45 @@ extension TeczkaStore {
         tailored = versions
         matches = results
         return removed
+    }
+}
+
+struct SyncCheckpoint: Codable {
+    enum Direction { case upload, download, same, conflict }
+    let version: String
+    let digest: Data
+
+    init(version: String, data: Data) {
+        self.version = version
+        digest = Data(SHA256.hash(data: data))
+    }
+
+    static func direction(previous: Self?, local: Data, remote: Data?, version: String?, empty: Bool) -> Direction {
+        if local == remote { return .same }
+        guard let previous else {
+            if remote == nil { return empty ? .same : .upload }
+            return empty ? .download : .conflict
+        }
+        guard remote != nil else { return .conflict }
+        if previous.version == version { return .upload }
+        return previous.digest == Data(SHA256.hash(data: local)) ? .download : .conflict
+    }
+}
+
+extension TeczkaStore {
+    var isEmpty: Bool { personalResume == nil && savedJobs.isEmpty && tailored.isEmpty && matches.isEmpty }
+
+    func eraseAccountData() throws -> [String] {
+        guard accountID != nil else { return [] }
+        let owner = profile.owner
+        let jobs = try context.fetch(FetchDescriptor<TrackedJob>(predicate: #Predicate { $0.owner == owner }))
+        let ids = jobs.map(\.reminderID) + discovery.searches.map { $0.id.uuidString }
+        jobs.forEach { context.delete($0) }
+        tailored.forEach { context.delete($0) }
+        matches.values.forEach { context.delete($0) }
+        context.delete(profile)
+        try context.save()
+        discovery.erase()
+        return ids
     }
 }

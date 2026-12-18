@@ -58,6 +58,13 @@ final class JobDiscovery {
         previousVisit = defaults.object(forKey: prefix + "visit") as? Date
     }
 
+    func erase() {
+        for key in ["searches", "hidden", "visit"] { defaults.removeObject(forKey: prefix + key) }
+        searches = []
+        hidden = [:]
+        previousVisit = nil
+    }
+
     func beginVisit() {
         previousVisit = defaults.object(forKey: prefix + "visit") as? Date
     }

@@ -105,6 +105,10 @@ struct ApplicationEditor: View {
     private func save() async {
         defer { saving = false }
         let center = UNUserNotificationCenter.current()
+        guard store.application(for: offer) === job else {
+            failure = "This application changed on another device. Reopen it before saving."
+            return
+        }
         let oldID = job.reminderID
         let changed = reminder != job.reminderDate
         let newID = changed ? UUID().uuidString : oldID
@@ -129,6 +133,11 @@ struct ApplicationEditor: View {
                 failure = "Couldn’t schedule the reminder. Try again or turn it off."
                 return
             }
+        }
+        guard store.application(for: offer) === job else {
+            if changed { center.removePendingNotificationRequests(withIdentifiers: [newID]) }
+            failure = "This application changed on another device. Reopen it before saving."
+            return
         }
         job.stageName = stage.rawValue
         job.appliedAt = appliedAt

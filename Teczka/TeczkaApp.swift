@@ -43,19 +43,23 @@ private struct RoleStitchTabs: View {
     let userID: String?
     @AppStorage(OnboardingView.completedKey) private var onboarded = false
     @State private var store: TeczkaStore?
+    @State private var sync: AutomaticSync?
     @State private var failed = false
 
     var body: some View {
         Group {
-            if let store {
+            if let store, let sync {
                 Group {
                     if onboarded { tabs } else { OnboardingView() }
                 }
                 .environment(store)
+                .environment(sync)
+                .onChange(of: store.changes) { sync.schedule(store) }
                 .onChange(of: scenePhase, initial: true) {
                     if scenePhase == .active {
                         UserDefaults.standard.set(userID ?? "", forKey: "alerts.active")
                         store.discovery.reloadSearches()
+                        sync.schedule(store)
                     } else if scenePhase == .background && store.discovery.searches.contains(where: { $0.alertSince != nil }) {
                         SearchAlerts.schedule()
                     }
@@ -75,6 +79,7 @@ private struct RoleStitchTabs: View {
 
     private func load() {
         do {
+            sync = AutomaticSync(owner: userID)
             store = try TeczkaStore(container: TeczkaStore.container(), userID: userID)
         } catch {
             failed = true

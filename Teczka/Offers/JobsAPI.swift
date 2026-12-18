@@ -129,7 +129,7 @@ struct JobsAPI {
         let selectedIDs: [String]
     }
 
-    private var baseURL: URL? {
+    var baseURL: URL? {
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("RoleStitchLocalAPI") {
             return URL(string: "http://localhost:8787")
