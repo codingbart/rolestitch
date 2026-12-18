@@ -11,11 +11,6 @@
 		200000000000000000000005 /* ClerkKitUI in Frameworks */ = {isa = PBXBuildFile; productRef = 200000000000000000000003 /* ClerkKitUI */; };
 /* End PBXBuildFile section */
 
-/* Begin PBXFileReference section */
-		100000000000000000000005 /* Teczka.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Teczka.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		300000000000000000000001 /* TeczkaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TeczkaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-/* End PBXFileReference section */
-
 /* Begin PBXContainerItemProxy section */
 		300000000000000000000008 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -25,6 +20,11 @@
 			remoteInfo = Teczka;
 		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		100000000000000000000005 /* Teczka.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Teczka.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		300000000000000000000001 /* TeczkaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TeczkaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		100000000000000000000003 /* Teczka */ = {
@@ -210,6 +210,7 @@
 				ENABLE_TESTABILITY = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
