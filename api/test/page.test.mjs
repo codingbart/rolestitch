@@ -33,3 +33,20 @@ test("rejects malformed queries", () => {
     assert.equal(jobPage(jobs, new URLSearchParams(q)), undefined);
   }
 });
+
+test("advanced filters apply before pagination and keep global company options", () => {
+  const recent = Date.now() - 3_600_000;
+  const data = jobs.map((job, i) => ({
+    ...job, company: i === 1 ? "Other" : "Example", level: i === 2 ? "Junior" : "Senior",
+    mode: i === 3 ? "Hybrid" : "Remote", postedAt: i === 4 ? null : i === 5 ? recent - 86400000 : recent,
+  }));
+  const query = new URLSearchParams("level=Senior&mode=Remote&company=Example&days=1&limit=1");
+  const first = jobPage(data, query);
+  assert.equal(first.total, 60);
+  assert.deepEqual(first.companies, ["Example", "Other"]);
+  query.set("cursor", first.nextCursor);
+  assert.equal(jobPage(data, query).jobs[0].id, data[6].id);
+  for (const q of ["days=-1", "mode=unknown", "level=unknown", "company="]) {
+    assert.equal(jobPage(data, new URLSearchParams(q)), undefined);
+  }
+});

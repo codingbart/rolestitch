@@ -1,0 +1,30 @@
+export async function askClaude(key: string, instructions: string, input: string, schema: object): Promise<unknown> {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      "content-type": "application/json",
+      "anthropic-version": "2023-06-01",
+      "x-api-key": key,
+    },
+    body: JSON.stringify({
+      model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5",
+      max_tokens: 1536,
+      system: instructions,
+      messages: [{ role: "user", content: input }],
+      output_config: { format: { type: "json_schema", schema } },
+    }),
+    signal: AbortSignal.timeout(110_000),
+  });
+  if (!response.ok) {
+    console.error("Claude request failed", response.status, response.headers.get("request-id"));
+    throw new Error("Claude unavailable");
+  }
+  const result = await response.json() as {
+    stop_reason?: string;
+    content?: { type: string; text?: string }[];
+  };
+  const text = result.content?.find(block => block.type === "text")?.text;
+  if (result.stop_reason !== "end_turn" || !text) throw new Error("Incomplete Claude response");
+  return JSON.parse(text);
+}

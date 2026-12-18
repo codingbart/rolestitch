@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { db, listJobs, lookupJob } from "./database.ts";
 import { syncJobs } from "./sync.ts";
 import { authenticate } from "./auth.ts";
+import { postingRevision } from "./jobDetails.ts";
 import { analyzeProfile } from "./tailoring.ts";
 
 const port = Number(process.env.PORT ?? 8787);
@@ -32,7 +33,8 @@ createServer(async (request, response) => {
       send(200, { userId: session.userId });
       return;
     }
-    const result = await analyzeProfile(request, url.pathname === "/match" ? "match" : "resume");
+    const result = await analyzeProfile(request, url.pathname === "/match" ? "match" : "resume", session.userId);
+    if (result.retryAfter) response.setHeader("Retry-After", result.retryAfter);
     send(result.status, result.body);
     return;
   }
@@ -54,7 +56,7 @@ createServer(async (request, response) => {
     if (match) {
       const job = await lookupJob(match[1]);
       if (job) {
-        send(200, { description: job.description, isActive: job.isActive });
+        send(200, { description: job.description, isActive: job.isActive, revision: postingRevision(job) });
         return;
       }
     }

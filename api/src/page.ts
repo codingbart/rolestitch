@@ -1,10 +1,11 @@
+import { levels, modes } from "./jobDetails.ts";
 import type { JobPosting } from "./jobs.ts";
 
 export function normalized(text: string) {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ł", "l");
 }
 
-// Mirror the offline filters in JobSpecialty.swift for saved and sample jobs.
+// Mirror the offline filters in JobSpecialty.swift for saved jobs.
 const specialties = new Map<string, (has: (...terms: string[]) => boolean) => boolean>([
   ["Frontend", has => has("frontend", "front end", "ui developer", "ui engineer")
     || (!has("fullstack", "full stack", "react native", "backend", "back end")
@@ -28,12 +29,20 @@ export function parsePage(params: URLSearchParams) {
   const region = params.get("region") ?? "all";
   const filters = [...new Set(params.getAll("specialty"))];
   const query = normalized(params.get("q")?.trim() ?? "");
+  const level = params.get("level");
+  const mode = params.get("mode");
+  const companies = [...new Set(params.getAll("company"))];
+  const days = params.get("days");
+  if ((level !== null && !levels.includes(level)) || (mode !== null && !modes.includes(mode)) ||
+      (days !== null && !["1", "7", "30"].includes(days)) ||
+      companies.some(company => !company.trim() || company.length > 120)) return;
+  const since = days ? Date.now() - Number(days) * 86400000 : null;
   const cursor = params.get("cursor");
   const key = cursor?.match(/^(\d{1,16}):([a-z0-9:-]{1,120})$/);
   if (!/^[1-9]\d?$|^100$/.test(size) || !["all", "poland", "international"].includes(region)
       || (cursor !== null && !key) || filters.some(filter => !specialties.has(filter))) return;
 
-  return { size: Number(size), region, filters, query, key };
+  return { size: Number(size), region, filters, query, key, level, mode, companies, since };
 }
 
 export function classify(title: string) {
@@ -47,6 +56,10 @@ export function jobPage(all: JobPosting[], params: URLSearchParams) {
   if (!parsed) return;
   const { size, region, filters, query, key } = parsed;
   const matches = all.filter(job => {
+    if (parsed.level && job.level !== parsed.level) return false;
+    if (parsed.mode && job.mode !== parsed.mode) return false;
+    if (parsed.companies.length && !parsed.companies.includes(job.company)) return false;
+    if (parsed.since && (!job.postedAt || job.postedAt < parsed.since)) return false;
     if (region !== "all" && job.inPoland !== (region === "poland")) return false;
     if (query && ![job.title, job.company, job.location].some(text => normalized(text).includes(query))) return false;
     if (!filters.length) return true;
@@ -59,9 +72,8 @@ export function jobPage(all: JobPosting[], params: URLSearchParams) {
   const page = remaining.slice(0, Number(size));
   const last = page.at(-1);
   return {
-    jobs: page.map(({ id, title, company, location, inPoland, originalURL }) => ({
-      id, title, company, location, inPoland, originalURL,
-    })),
+    companies: [...new Set(all.map(job => job.company))].sort(),
+    jobs: page.map(({ description, updatedAt, ...job }) => job),
     total: matches.length,
     nextCursor: last && remaining.length > page.length ? `${last.updatedAt}:${last.id}` : null,
   };

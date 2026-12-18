@@ -1,3 +1,4 @@
+import { experience, workMode, postingRevision } from "./jobDetails.ts";
 import { decodeHTML } from "entities";
 import { convert } from "html-to-text";
 
@@ -8,6 +9,11 @@ export type Job = {
   location: string;
   inPoland: boolean;
   originalURL: string;
+  level: string | null;
+  mode: string | null;
+  postedAt: number | null;
+  revision: string;
+  firstSeen?: number;
 };
 
 export type JobPosting = Job & { description: string; updatedAt: number };
@@ -55,11 +61,16 @@ function readPosting(raw: unknown, board: (typeof boards)[number]): JobPosting |
       { selector: "img", format: "skip" },
     ],
   }).replace(/\n{3,}/g, "\n\n").trim();
+  const published = typeof raw.first_published === "string" ? Date.parse(raw.first_published) : NaN;
   const updatedAt = typeof raw.updated_at === "string" ? Date.parse(raw.updated_at) : NaN;
 
   return {
     id: `greenhouse:${board.token}:${raw.id}`,
     title: raw.title,
+    level: experience(raw.title),
+    mode: workMode(raw.title + " " + location),
+    postedAt: Number.isFinite(published) ? published : null,
+    revision: postingRevision({ title: raw.title, description }),
     company: board.company,
     location,
     inPoland: polandLocation.test(location),
@@ -113,6 +124,10 @@ async function fetchLever(board: (typeof leverBoards)[number]) {
       .join("\n\n");
     return [{
       id: `lever:${board.token}:${raw.id}`,
+      level: experience(raw.text),
+      mode: workMode(String(raw.workplaceType)) ?? workMode(raw.text + " " + location),
+      postedAt: typeof raw.createdAt === "number" && raw.createdAt > 0 ? raw.createdAt : null,
+      revision: postingRevision({ title: raw.text, description }),
       title: raw.text, company: board.company, location, originalURL, description,
       inPoland: raw.country === "PL" || polandLocation.test(location),
       updatedAt: typeof raw.createdAt === "number" ? raw.createdAt : 0,
@@ -152,6 +167,9 @@ export async function getJobFeed(): Promise<Feed> {
         b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
       partial: completed.length !== responses.length,
     };
+    const previous = new Map(cache?.feed.jobs.map(job => [job.id, job.firstSeen]));
+    const now = Date.now();
+    for (const job of feed.jobs) job.firstSeen = previous.get(job.id) ?? job.postedAt ?? now;
     cache = { feed, expiresAt: Date.now() + (feed.partial ? 60_000 : 300_000) };
     return feed;
   })().finally(() => { pending = undefined; });

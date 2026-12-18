@@ -49,21 +49,28 @@ export async function listJobs(params: URLSearchParams) {
   const where = sql`where is_active
     ${region === "all" ? sql`` : sql`and in_poland = ${region === "poland"}`}
     ${query ? sql`and search_text like ${pattern} escape '!'` : sql``}
+    ${page.level ? sql`and level = ${page.level}` : sql``}
+    ${page.mode ? sql`and mode = ${page.mode}` : sql``}
+    ${page.since ? sql`and posted_at >= ${page.since}` : sql``}
+    ${page.companies.length ? sql`and company = any(${page.companies}::text[])` : sql``}
     ${filters.length ? sql`and specialties && ${filters}::text[]` : sql``}`;
   const after = key ? sql`and (source_updated_at < ${key[1]} or (source_updated_at = ${key[1]} and public_id > ${key[2]}))` : sql``;
-  const [result] = await sql<{ total: number; partial: boolean; ready: boolean; rows: (Job & { stamp: number })[] }[]>`
-    select (select count(*)::int from rolestitch.jobs ${where}) as total,
+  const [result] = await sql<{ total: number; partial: boolean; ready: boolean; companies: string[]; rows: (Job & { stamp: number })[] }[]>`
+    select array(select distinct company from rolestitch.jobs where is_active order by company) as companies,
+      (select count(*)::int from rolestitch.jobs ${where}) as total,
       (select exists(select 1 from rolestitch.boards where synced_at is not null)) as ready,
       (select bool_or(failed or synced_at < now() - interval '45 minutes') from rolestitch.boards) as partial,
       coalesce((select json_agg(j order by stamp desc, id) from (
-        select public_id as id, title, company, location, in_poland as "inPoland", original_url as "originalURL", source_updated_at as stamp
+        select public_id as id, title, company, location, in_poland as "inPoland", original_url as "originalURL",
+               level, mode, posted_at as "postedAt", revision, floor(extract(epoch from created_at)*1000) as "firstSeen",
+               source_updated_at as stamp
         from rolestitch.jobs ${where} ${after} order by source_updated_at desc, public_id limit ${size + 1}
       ) j), '[]'::json) as rows`;
   if (!result.ready) throw new Error("Initial sync pending");
   const last = result.rows[size - 1];
   return {
     jobs: result.rows.slice(0, size).map(({ stamp, ...job }) => job),
-    total: result.total, partial: result.partial,
+    companies: result.companies, total: result.total, partial: result.partial,
     nextCursor: result.rows.length > size ? `${last.stamp}:${last.id}` : null,
   };
 }

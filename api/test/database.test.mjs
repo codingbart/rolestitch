@@ -3,17 +3,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 
-test("database pages preserve successful boards across failures and expire closed jobs", {
-  skip: !process.env.TEST_DATABASE_URL,
-}, async t => {
+const skip = !process.env.TEST_DATABASE_URL;
+test.before(async () => {
+  if (skip) return;
   const url = new URL(process.env.TEST_DATABASE_URL);
   assert.equal(url.hostname, "127.0.0.1");
   assert.equal(url.pathname, "/rolestitch_test");
   process.env.DATABASE_URL = url.href;
-  const { db, orm, listJobs, lookupJob } = await import("../src/database.ts");
-  const { syncJobs } = await import("../src/sync.ts");
-  t.after(() => db.end());
+  const { orm } = await import("../src/database.ts");
   await migrate(orm, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)), migrationsSchema: "rolestitch" });
+});
+test.after(async () => {
+  if (!skip) await (await import("../src/database.ts")).db?.end();
+});
+
+test("database pages preserve successful boards across failures and expire closed jobs", { skip }, async t => {
+  const { db, listJobs, lookupJob } = await import("../src/database.ts");
+  const { syncJobs } = await import("../src/sync.ts");
+  const published = new Date().toISOString();
   let outage = false;
   let closed = false;
   let malformed = false;
@@ -24,14 +31,18 @@ test("database pages preserve successful boards across failures and expire close
     if (outage) return new Response(null, { status: 503 });
     if (malformed) return Response.json({ jobs: [{ id: 1 }] });
     return Response.json({ jobs: closed ? [] : [1, 2, 3].map(id => ({
-      id, title: id === 3 ? "Backend Engineer" : "Frontend Engineer",
+      id, title: id === 3 ? "Senior Backend Engineer (Hybrid)" : "Frontend Engineer",
       absolute_url: "https://example.org/" + id, content: edited && id === 1 ? "Updated posting" : "Fictional posting",
-      location: { name: "Kraków" }, updated_at: "2026-01-01",
+      location: { name: "Kraków" }, updated_at: "2026-01-01", first_published: id === 3 ? published : null,
     })) });
   });
   const params = new URLSearchParams("region=poland&q=krakow&specialty=Frontend&limit=1");
   await syncJobs();
   const first = await listJobs(params);
+  const filtered = await listJobs(new URLSearchParams("level=Senior&mode=Hybrid&days=7&company=Box"));
+  assert.equal(filtered.total, 1);
+  assert.ok(filtered.jobs[0].firstSeen > 0);
+  assert.match(filtered.jobs[0].revision, /^[0-9a-f]{64}$/);
   assert.equal(first.total, 2);
   assert.equal(first.jobs.length, 1);
   assert.equal(first.partial, false);
@@ -81,4 +92,17 @@ test("database pages preserve successful boards across failures and expire close
   assert.equal(restored[0].id, initial[0].id);
   assert.equal(restored[0].is_active, true);
   assert.equal(restored.length, 3);
+});
+
+test("PostgreSQL reserves only five concurrent matches per account", { skip }, async t => {
+  const { db } = await import("../src/database.ts");
+  const { reserveUsage } = await import("../src/usage.ts");
+  const owner = crypto.randomUUID();
+  t.after(() => db`delete from rolestitch.ai_usage where owner = ${owner}`);
+  const requests = await Promise.all(Array.from({ length: 12 }, () => reserveUsage(owner, "match")));
+  assert.equal(requests.filter(r => r.allowed).length, 5);
+  await requests.find(r => r.allowed).release();
+  assert.equal((await reserveUsage(owner, "match")).usage.remaining, 0);
+  assert.equal((await reserveUsage(owner, "resume")).usage.remaining, 2);
+  assert.equal((await reserveUsage(owner, "match", new Date(requests[0].usage.resetsAt))).usage.remaining, 4);
 });

@@ -1,3 +1,6 @@
+import { askClaude } from "./claude.ts";
+import { postingRevision } from "./jobDetails.ts";
+import { reserveUsage, type Operation } from "./usage.ts";
 import type { IncomingMessage } from "node:http";
 import { lookupJob } from "./database.ts";
 
@@ -45,6 +48,9 @@ async function readInput(request: IncomingMessage) {
 
 async function askModel(title: string, description: string, items: ProfileItem[],
                         instructions: string, format: object): Promise<unknown> {
+  const input = JSON.stringify({ title, description: description.slice(0, 6200), items });
+  const key = process.env.ANTHROPIC_API_KEY?.trim();
+  if (key) return askClaude(key, instructions, input, format);
   const response = await fetch("http://127.0.0.1:11434/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -59,7 +65,7 @@ async function askModel(title: string, description: string, items: ProfileItem[]
           role: "system",
           content: instructions,
         },
-        { role: "user", content: JSON.stringify({ title, description: description.slice(0, 6200), items }) },
+        { role: "user", content: input },
       ],
     }),
     signal: AbortSignal.timeout(110_000),
@@ -106,7 +112,7 @@ the entire requirement. Never assume years or qualifications. Use an empty strin
     {
       type: "object", required: ["checks"], additionalProperties: false,
       properties: {
-        checks: { type: "array", maxItems: 6, items: {
+        checks: { type: "array", items: {
           type: "object", required: ["quote", "evidenceID"], additionalProperties: false,
           properties: {
             quote: { type: "string" },
@@ -130,7 +136,7 @@ the entire requirement. Never assume years or qualifications. Use an empty strin
 
 let isGenerating = false;
 
-export async function analyzeProfile(request: IncomingMessage, mode: "match" | "resume"): Promise<{ status: number; body: unknown }> {
+export async function analyzeProfile(request: IncomingMessage, mode: Operation, userId: string): Promise<{ status: number; body: unknown; retryAfter?: number }> {
   if (!request.headers["content-type"]?.match(/^application\/json(?:;|$)/i)) {
     return { status: 415, body: { error: "expected_json" } };
   }
@@ -143,11 +149,22 @@ export async function analyzeProfile(request: IncomingMessage, mode: "match" | "
     if (!job) return { status: 404, body: { error: "job_not_found" } };
     if (!job.description.trim()) return { status: 422, body: { error: "missing_job_description" } };
 
-    if (mode === "match") {
-      return { status: 200, body: await matchProfile(job.title, job.description, input.items) };
+    const reservation = await reserveUsage(userId, mode);
+    const { usage } = reservation;
+    if (!reservation.allowed) {
+      const retryAfter = Math.max(1, Math.ceil((Date.parse(usage.resetsAt) - Date.now()) / 1000));
+      return { status: 429, body: { error: "usage_limit", usage }, retryAfter };
     }
-    const selectedIDs = await rankItems(job.title, job.description, input.items);
-    return { status: 200, body: { selectedIDs } };
+    let consumed = false;
+    try {
+      const result = mode === "match"
+        ? { ...await matchProfile(job.title, job.description, input.items), revision: postingRevision(job) }
+        : { selectedIDs: await rankItems(job.title, job.description, input.items) };
+      consumed = ("checks" in result ? result.checks : result.selectedIDs).length > 0;
+      return { status: 200, body: consumed ? { ...result, usage } : result };
+    } finally {
+      if (!consumed) await reservation.release();
+    }
   } catch {
     return { status: 503, body: { error: "generation_unavailable" } };
   } finally {

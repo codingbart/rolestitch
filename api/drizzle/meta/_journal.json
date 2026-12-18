@@ -15,6 +15,20 @@
       "when": 1797116486981,
       "tag": "0001_stable_job_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797338933957,
+      "tag": "0002_ai_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797623592641,
+      "tag": "0003_discovery",
+      "breakpoints": true
     }
   ]
 }

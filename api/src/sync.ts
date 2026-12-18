@@ -25,6 +25,7 @@ export async function syncJobs() {
         publicId: job.id, source, board, externalId: job.id.slice(key.length + 1),
         title: job.title, company: job.company, location: job.location,
         inPoland: job.inPoland, originalURL: job.originalURL, sourceUpdatedAt: job.updatedAt,
+        level: job.level, mode: job.mode, postedAt: job.postedAt, revision: job.revision,
         description: job.description, specialties: classify(job.title),
         searchText: [job.title, job.company, job.location].map(normalized).join("\n"),
       }));
@@ -42,15 +43,18 @@ export async function syncJobs() {
             set: {
               title: sql`excluded.title`, company: sql`excluded.company`, location: sql`excluded.location`,
               inPoland: sql`excluded.in_poland`, originalURL: sql`excluded.original_url`,
+              level: sql`excluded.level`, mode: sql`excluded.mode`, postedAt: sql`excluded.posted_at`, revision: sql`excluded.revision`,
               description: sql`excluded.description`, sourceUpdatedAt: sql`excluded.source_updated_at`,
               specialties: sql`excluded.specialties`, searchText: sql`excluded.search_text`,
               isActive: true, updatedAt: sql`now()`, lastSeenAt: sql`now()`,
             },
             setWhere: sql`not jobs.is_active or
-              (jobs.title, jobs.company, jobs.location, jobs.in_poland, jobs.original_url,
+              (jobs.level, jobs.mode, jobs.posted_at, jobs.revision,
+               jobs.title, jobs.company, jobs.location, jobs.in_poland, jobs.original_url,
                jobs.description, jobs.source_updated_at, jobs.specialties, jobs.search_text)
               is distinct from
-              (excluded.title, excluded.company, excluded.location, excluded.in_poland, excluded.original_url,
+              (excluded.level, excluded.mode, excluded.posted_at, excluded.revision,
+               excluded.title, excluded.company, excluded.location, excluded.in_poland, excluded.original_url,
                excluded.description, excluded.source_updated_at, excluded.specialties, excluded.search_text)`,
           });
         }
