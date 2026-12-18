@@ -8,13 +8,13 @@ export function normalized(text: string) {
 // Mirror the offline filters in JobSpecialty.swift for saved jobs.
 const specialties = new Map<string, (has: (...terms: string[]) => boolean) => boolean>([
   ["IT & Technology", has => has("software", "it", "technology", "developer", "programmer", "systems engineer", "solutions engineer", "technical support", "technical architect", "engineering manager", "informatyk", "programista")],
-  ["Marketing & Sales", has => has("marketing", "sales", "account executive", "account manager", "business development", "growth manager", "copywriter", "commercial manager", "social media", "sprzedaż", "sprzedawca", "handlowiec")],
+  ["Marketing & Sales", has => has("marketing", "sales", "account executive", "account manager", "business development", "growth manager", "copywriter", "commercial manager", "social media", "sprzedaż", "sprzedawca", "handlowiec", "handlowy", "handlowa")],
   ["Finance & Accounting", has => has("finance", "financial", "accounting", "accountant", "audit", "auditor", "tax", "payroll", "treasury", "controller", "accounts payable", "accounts receivable", "banking", "credit", "księgowy", "księgowa", "finanse")],
   ["Healthcare", has => has("healthcare", "medical", "nurse", "doctor", "physician", "clinical", "therapist", "physiotherapist", "psychologist", "pharmacist", "médecin", "infirmier", "lekarz", "pielęgniarka")],
   ["Logistics", has => has("logistics", "supply chain", "warehouse", "fulfillment", "freight", "customs", "delivery driver", "courier", "fleet", "transportation", "procurement", "shipping", "magazynier", "logistyka", "kurier", "kierowca")],
   ["Construction", has => has("construction", "civil engineer", "site manager", "site engineer", "building engineer", "electrician", "carpenter", "plumber", "surveyor", "estimator", "budowa", "budowy", "elektryk")],
-  ["Hospitality", has => has("hospitality", "hotel", "restaurant", "chef", "cook", "barista", "bartender", "front desk", "waiter", "waitress", "housekeeping", "kitchen", "concierge", "food and beverage", "sous chef", "kelner", "kucharz")],
-  ["Retail", has => has("retail", "store manager", "store associate", "sales associate", "keyholder", "key holder", "cashier", "merchandiser", "sklep", "kasjer")],
+  ["Hospitality", has => has("hospitality", "hotel", "restaurant", "chef", "cook", "barista", "bartender", "front desk", "waiter", "waitress", "housekeeping", "kitchen", "concierge", "food and beverage", "sous chef", "kelner", "kucharz", "recepcjonista", "recepcjonistka")],
+  ["Retail", has => has("retail", "store manager", "store associate", "sales associate", "keyholder", "key holder", "cashier", "merchandiser", "sklep", "kasjer", "kasjerka", "sprzedawca", "sprzedawczyni", "hali")],
   ["Education", has => has("education", "teacher", "teaching", "educator", "tutor", "instructor", "pedagogy", "curriculum", "instructional designer", "nauczyciel", "lektor")],
   ["Administration", has => has("administration", "administrative", "executive assistant", "office manager", "office coordinator", "personal assistant", "receptionist", "office assistant", "administracja", "asystent", "asystentka")],
   ["Frontend", has => has("frontend", "front end", "ui developer", "ui engineer")
@@ -50,12 +50,14 @@ export function parsePage(params: URLSearchParams) {
       (days !== null && !["1", "7", "30"].includes(days)) ||
       companies.some(company => !company.trim() || company.length > 120)) return;
   const since = days ? Date.now() - Number(days) * 86400000 : null;
+  const after = params.get("after");
+  if (after !== null && !/^\d{1,13}$/.test(after)) return;
   const cursor = params.get("cursor");
   const key = cursor?.match(/^(\d{1,16}):([a-z0-9:-]{1,120})$/);
   if (!/^[1-9]\d?$|^100$/.test(size) || !["all", "poland", "international"].includes(region)
       || (cursor !== null && !key) || filters.some(filter => !specialties.has(filter))) return;
 
-  return { size: Number(size), region, filters, query, key, level, mode, companies, since };
+  return { size: Number(size), region, filters, query, key, level, mode, companies, since, after: Number(after) };
 }
 
 export function classify(title: string) {
@@ -71,6 +73,7 @@ export function jobPage(all: JobPosting[], params: URLSearchParams) {
   if (!parsed) return;
   const { size, region, filters, query, key } = parsed;
   const matches = all.filter(job => {
+    if (parsed.after && (job.firstSeen ?? 0) <= parsed.after) return false;
     if (parsed.level && job.level !== parsed.level) return false;
     if (parsed.mode && job.mode !== parsed.mode) return false;
     if (parsed.companies.length && !parsed.companies.includes(job.company)) return false;

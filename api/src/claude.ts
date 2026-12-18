@@ -1,4 +1,4 @@
-export async function askClaude(key: string, instructions: string, input: string, schema: object): Promise<unknown> {
+export async function askClaude(key: string, instructions: string, input: string, schema: object, maxTokens = 1536): Promise<unknown> {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     redirect: "error",
@@ -9,7 +9,7 @@ export async function askClaude(key: string, instructions: string, input: string
     },
     body: JSON.stringify({
       model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5",
-      max_tokens: 1536,
+      max_tokens: maxTokens,
       system: instructions,
       messages: [{ role: "user", content: input }],
       output_config: { format: { type: "json_schema", schema } },

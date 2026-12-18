@@ -1,3 +1,4 @@
+import { polishBoards } from "./poland.ts";
 import { experience, workMode, postingRevision } from "./jobDetails.ts";
 import { decodeHTML } from "entities";
 import { convert } from "html-to-text";
@@ -12,13 +13,17 @@ export type Job = {
   level: string | null;
   mode: string | null;
   postedAt: number | null;
-  revision: string;
+  revision: string | null;
   firstSeen?: number;
 };
 
 export type JobPosting = Job & { description: string; updatedAt: number };
 
 const ashbyBoards = [
+  { token: "zowie", company: "Zowie" },
+  { token: "n8n", company: "n8n" },
+  { token: "clickup", company: "ClickUp" },
+  { token: "elevenlabs", company: "ElevenLabs" },
   { token: "alan", company: "Alan" },
   { token: "preply", company: "Preply" },
   { token: "nory", company: "Nory" },
@@ -30,6 +35,7 @@ const leverBoards = [
 ];
 
 const boards = [
+  { token: "transfergo", company: "TransferGo" },
   { token: "wolt", company: "Wolt" },
   { token: "hellofresh", company: "HelloFresh" },
   { token: "flexport", company: "Flexport" },
@@ -170,7 +176,7 @@ async function fetchAshby(board: (typeof ashbyBoards)[number]) {
     if (isRecord(raw) && raw.isListed === false) continue;
     if (!isRecord(raw) || raw.isListed !== true || typeof raw.title !== "string" ||
         typeof raw.id !== "string" || !/^[a-f0-9-]{36}$/.test(raw.id) ||
-        raw.jobUrl !== `https://jobs.ashbyhq.com/${board.token}/${raw.id}` ||
+        typeof raw.jobUrl !== "string" || raw.jobUrl.toLowerCase() !== `https://jobs.ashbyhq.com/${board.token}/${raw.id}` ||
         typeof raw.descriptionPlain !== "string" || typeof raw.publishedAt !== "string" ||
         !Number.isFinite(Date.parse(raw.publishedAt))) {
       complete = false;
@@ -194,6 +200,7 @@ async function fetchAshby(board: (typeof ashbyBoards)[number]) {
 
 export async function fetchBoards() {
   const sources = [
+    ...polishBoards,
     ...boards.map(board => ({ key: `greenhouse:${board.token}`, load: () => fetchBoard(board) })),
     ...ashbyBoards.map(board => ({ key: `ashby:${board.token}`, load: () => fetchAshby(board) })),
     ...leverBoards.map(board => ({ key: `lever:${board.token}`, load: () => fetchLever(board) })),
@@ -220,7 +227,7 @@ export async function getJobFeed(): Promise<Feed> {
     if (completed.length === 0) throw new Error("All job boards are unavailable");
 
     const feed: Feed = {
-      jobs: completed.flatMap((response) => response.jobs ?? []).sort((a, b) =>
+      jobs: completed.flatMap<JobPosting>((response) => response.jobs ?? []).sort((a, b) =>
         b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
       partial: completed.length !== responses.length,
     };

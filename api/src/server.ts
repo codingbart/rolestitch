@@ -1,3 +1,6 @@
+import { canSell, hasPro } from "./subscriptions.ts";
+import { importResume } from "./importResume.ts";
+import { profileRequest } from "./profile.ts";
 import { createServer } from "node:http";
 import { db, listJobs, lookupJob } from "./database.ts";
 import { syncJobs } from "./sync.ts";
@@ -19,8 +22,9 @@ createServer(async (request, response) => {
 
   const url = URL.parse(request.url ?? "/", "http://localhost");
   const account = request.method === "GET" && url?.pathname === "/me";
-  const analysis = request.method === "POST" && url && ["/generate-resume", "/match"].includes(url.pathname);
-  if (url && (account || analysis)) {
+  const analysis = request.method === "POST" && url && ["/generate-resume", "/match", "/interview", "/import-resume"].includes(url.pathname);
+  const profile = url?.pathname === "/profile" && ["GET", "PUT", "DELETE"].includes(request.method ?? "");
+  if (url && (account || analysis || profile)) {
     response.setHeader("Cache-Control", "no-store");
     const session = await authenticate(request.headers.authorization);
     if (session.status !== 200) {
@@ -29,11 +33,35 @@ createServer(async (request, response) => {
       send(session.status, { error: session.status === 401 ? "sign_in_required" : "auth_unavailable" });
       return;
     }
-    if (account) {
-      send(200, { userId: session.userId });
+    if (profile) {
+      try {
+        const result = await profileRequest(request, session.userId);
+        send(result.status, result.body);
+      } catch { send(503, { error: "sync_unavailable" }); }
       return;
     }
-    const result = await analyzeProfile(request, url.pathname === "/match" ? "match" : "resume", session.userId);
+    if (account) {
+      send(200, { userId: session.userId, subscriptions: canSell() });
+      return;
+    }
+    let pro: boolean;
+    try {
+      const receipt = request.headers["x-apple-transaction"];
+      pro = await hasPro(session.userId, typeof receipt === "string" ? receipt : undefined);
+    } catch {
+      request.resume();
+      send(503, { error: "subscription_unavailable" });
+      return;
+    }
+    if (url.pathname === "/import-resume") {
+      try {
+        const result = await importResume(request, session.userId, pro);
+        send(result.status, result.body);
+      } catch { send(503, { error: "import_unavailable" }); }
+      return;
+    }
+    const mode = url.pathname === "/match" ? "match" : url.pathname === "/interview" ? "interview" : "resume";
+    const result = await analyzeProfile(request, mode, session.userId, pro);
     if (result.retryAfter) response.setHeader("Retry-After", result.retryAfter);
     send(result.status, result.body);
     return;
@@ -52,7 +80,7 @@ createServer(async (request, response) => {
       return;
     }
 
-    const match = /^\/jobs\/(greenhouse:[a-z0-9]+:[0-9]+|(?:lever|ashby):[a-z0-9]+:[a-f0-9-]{36})$/.exec(url.pathname);
+    const match = /^\/jobs\/((?:greenhouse|smart):[a-z0-9]+:[0-9]+|(?:lever|ashby):[a-z0-9]+:[a-f0-9-]{36})$/.exec(url.pathname);
     if (match) {
       const job = await lookupJob(match[1]);
       if (job) {

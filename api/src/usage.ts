@@ -1,12 +1,12 @@
 import { db } from "./database.ts";
 
-export type Operation = "match" | "resume";
+export type Operation = "match" | "resume" | "import" | "interview";
 const local = new Map<string, { resetsAt: number; used: number }>();
 
 // Reserve before inference so concurrent workers cannot spend the same final slot.
-export async function reserveUsage(owner: string, operation: Operation, now = new Date()) {
+export async function reserveUsage(owner: string, operation: Operation, now = new Date(), pro = false) {
   const match = operation === "match";
-  const limit = match ? 5 : 3;
+  const limit = match ? (pro ? 50 : 5) : (pro ? 30 : 3);
   const resetsAt = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + (match ? 0 : 1),
     match ? now.getUTCDate() + 1 : 1);
   const reset = new Date(resetsAt).toISOString();

@@ -1,3 +1,4 @@
+import { smartDescription } from "./poland.ts";
 import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -28,10 +29,12 @@ export const orm = db ? drizzle(db) : undefined;
 export async function lookupJob(id: string) {
   if (!orm) {
     const job = (await getJobFeed()).jobs.find(job => job.id === id);
+    if (job && id.startsWith("smart:")) return { ...job, ...await smartDescription(id) };
     return job && { ...job, isActive: true };
   }
   const [job] = await orm.select({ title: jobs.title, description: jobs.description, isActive: jobs.isActive })
     .from(jobs).where(eq(jobs.publicId, id)).limit(1);
+  if (job?.isActive && id.startsWith("smart:")) return { ...job, ...await smartDescription(id) };
   return job;
 }
 
@@ -49,6 +52,7 @@ export async function listJobs(params: URLSearchParams) {
   const where = sql`where is_active
     ${region === "all" ? sql`` : sql`and in_poland = ${region === "poland"}`}
     ${query ? sql`and search_text like ${pattern} escape '!'` : sql``}
+    ${page.after ? sql`and created_at > to_timestamp(${page.after}::double precision / 1000)` : sql``}
     ${page.level ? sql`and level = ${page.level}` : sql``}
     ${page.mode ? sql`and mode = ${page.mode}` : sql``}
     ${page.since ? sql`and posted_at >= ${page.since}` : sql``}

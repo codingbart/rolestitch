@@ -26,6 +26,7 @@ test("database pages preserve successful boards across failures and expire close
   let malformed = false;
   let edited = false;
   t.mock.method(globalThis, "fetch", async url => {
+    if (url.includes("smartrecruiters.com")) return Response.json({ content: [], totalFound: 0 });
     if (url.includes("lever.co")) return Response.json([]);
     if (!url.includes("/boxinc/")) return Response.json({ jobs: [] });
     if (outage) return new Response(null, { status: 503 });
@@ -105,4 +106,29 @@ test("PostgreSQL reserves only five concurrent matches per account", { skip }, a
   assert.equal((await reserveUsage(owner, "match")).usage.remaining, 0);
   assert.equal((await reserveUsage(owner, "resume")).usage.remaining, 2);
   assert.equal((await reserveUsage(owner, "match", new Date(requests[0].usage.resetsAt))).usage.remaining, 4);
+});
+
+test("profile backups are isolated, reject stale writes and support deletion", { skip }, async t => {
+  const { db } = await import("../src/database.ts");
+  const { profileRequest } = await import("../src/profile.ts");
+  const { Readable } = await import("node:stream");
+  const owner = crypto.randomUUID();
+  t.after(() => db`delete from rolestitch.profiles where owner = ${owner}`);
+  const request = (method, version = null, account = owner) => {
+    const input = Readable.from([Buffer.from(JSON.stringify({ version, owner, payload: "e30=" }))]);
+    input.method = method;
+    input.headers = { "content-type": "application/json" };
+    return profileRequest(input, account);
+  };
+  const created = await request("PUT");
+  assert.equal(created.status, 200);
+  assert.deepEqual((await request("GET", null, "other")).body, {});
+  assert.equal((await request("PUT", null, "other")).status, 400);
+  assert.equal((await request("GET")).body.payload, "e30=");
+  const changed = await request("PUT", created.body.version);
+  assert.equal(changed.status, 200);
+  assert.equal((await request("PUT", created.body.version)).status, 409);
+  assert.equal((await request("DELETE", created.body.version)).status, 409);
+  assert.equal((await request("DELETE", changed.body.version)).status, 200);
+  assert.deepEqual((await request("GET")).body, {});
 });

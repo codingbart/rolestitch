@@ -58,3 +58,10 @@ export const aiUsage = roleStitch.table("ai_usage", {
   primaryKey({ columns: [table.owner, table.operation] }),
   check("ai_usage_nonnegative", sql`${table.used} >= 0`),
 ]).enableRLS();
+
+export const profiles = roleStitch.table("profiles", {
+  owner: text("owner").primaryKey(),
+  version: uuid("version").defaultRandom().notNull(),
+  payload: text("payload").notNull(),
+  updatedAt: instant("updated_at"),
+}).enableRLS();

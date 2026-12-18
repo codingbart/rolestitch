@@ -1,6 +1,6 @@
 # RoleStitch jobs API
 
-The API combines public Greenhouse, Lever and Ashby boards. Greenhouse supplies Box, RTB House, Capco, Addepar, Affirm, Discord, Pinterest, Wolt, HelloFresh, Flexport, Edmentum, Soho House & Co, Reformation and Fieldwire. Lever supplies Palantir and Airalo. Ashby supplies listed roles at Alan, Preply and Nory. Without PostgreSQL the API uses a temporary in-memory feed.
+The API combines 29 public boards from Greenhouse, Lever, Ashby and SmartRecruiters. See `src/jobs.ts` for the board list. The SmartRecruiters adapter in `src/poland.ts` requests Polish openings from CD PROJEKT RED, Bosch, METRO/MAKRO, JYSK and Accor. It loads descriptions on demand. Without PostgreSQL the API uses a temporary in-memory feed.
 
 The specialty filter supports ten broad fields and eleven technology roles. The classifier matches title keywords, so jobs may match multiple fields or only be visible in the unfiltered feed. A successful board sync refreshes the stored classifications. The app applies the same rules to saved postings. Only the original employer link opens an external posting.
 
@@ -15,7 +15,7 @@ npm --prefix api start
 
 ## Clerk development setup
 
-The iOS app uses ClerkKit and ClerkKitUI with the development instance in every build. The app has bundle ID `pl.teczka.app`. Its publishable test key is committed in `Teczka/Account/ClerkDevelopment.plist`. To set up the backend secret from a fresh checkout, authenticate the Clerk CLI on the Mac and run these commands from the repository root with access to the RoleStitch application.
+The iOS app uses ClerkKit and ClerkKitUI with the development instance by default. Set the Xcode build setting `ROLESTITCH_CLERK_KEY` to a live publishable key to select a matching live instance. The app has bundle ID `pl.teczka.app`. Its publishable test key is committed in `Teczka/Account/ClerkDevelopment.plist`. To set up the backend secret from a fresh checkout, authenticate the Clerk CLI on the Mac and run these commands from the repository root with access to the RoleStitch application.
 
 ```sh
 npx -y clerk@latest auth login
@@ -24,7 +24,7 @@ npx -y clerk@latest env pull --app app_3NOULZ81q4mkdrChM1kDDnHu687 --instance de
 
 The script writes the publishable key into the iOS development plist when it is missing. The backend reads its secret and issuer from the ignored `api/.env.clerk` file. The script refuses to overwrite an existing setup. Restart the API and rebuild the simulator app after setup. Production credentials and Apple signing capabilities require separate configuration.
 
-Guests can browse jobs. Send the Clerk session token as `Authorization: Bearer <token>` for `GET /me`, `POST /match` and `POST /generate-resume`. The API returns 401 when authentication fails and 503 when verification is unconfigured. Native tokens may omit the origin. Configure trusted web origins explicitly with `CLERK_WEB_ORIGINS` (comma-separated) before enabling a web client.
+Guests can browse jobs. Send the Clerk session token as `Authorization: Bearer <token>` for `GET /me`, all `/profile` operations and all four AI endpoints. The API returns 401 when authentication fails and 503 when verification is unconfigured. Native tokens may omit the origin. Configure trusted web origins explicitly with `CLERK_WEB_ORIGINS` (comma-separated) before enabling a web client.
 
 The device keeps separate profiles, bookmarks and resume versions for each Clerk user. Existing data stays in guest mode. AI Match results are saved locally per account and job. The app compares the submitted profile items and the job revision before reusing a result. Opening a saved result does not call the model.
 
@@ -98,15 +98,30 @@ The response contains up to six checks. Each has a verbatim `quote` from the whi
 
 The model sees the first 6,200 characters of the description and up to 60 profile excerpts totaling 9,600 UTF-16 code units. It can miss relevant evidence or misinterpret a requirement. The score only describes the selected checks. Match and resume requests share one model slot per API process and return HTTP 429 when busy.
 
+## Candidate data
+
+Migration 0004 adds a private, versioned cloud copy per Clerk account. The app uploads only after confirmation. The server stores base64 JSON in PostgreSQL, which is readable by database administrators. Avoid logging request bodies. The 8 MiB request limit includes the base64 encoding.
+
+- `GET /profile` returns an empty object or the latest payload, version and timestamp.
+- `PUT /profile` takes the authenticated owner, base64 payload and expected version. Use null for creation.
+- `DELETE /profile` takes the authenticated owner and expected version. A stale write or delete returns 409. Refresh before choosing which copy to keep.
+- `GET /jobs?after=1767225600000` filters by first discovery in Unix milliseconds. Saved searches and alert settings remain local.
+- `POST /import-resume` accepts reviewed PDF text in `text` up to 24,000 UTF-16 units. This operation requires Anthropic and may include contact details.
+- `POST /interview` takes the same input as Match and returns five questions with preparation tips.
+
 ## AI usage limits
 
 Run migration 0002 before serving AI requests. PostgreSQL keeps one counter per verified Clerk user ID and operation in `rolestitch.ai_usage`. The table stores the count and reset time. Profile text and analysis results stay out of this table.
 
-| Operation | Allowance per account | Reset (UTC) |
-| --- | --- | --- |
-| `POST /match` | 5 matches | Daily at midnight |
-| `POST /generate-resume` | 3 resumes | First day of each month at midnight |
+| Operation | Free | Pro | Reset in UTC |
+| --- | --- | --- | --- |
+| `POST /match` | 5 | 50 | Daily at midnight |
+| `POST /generate-resume` | 3 | 30 | First day of each month |
+| `POST /import-resume` | 3 | 30 | First day of each month |
+| `POST /interview` | 3 | 30 | First day of each month |
 
-The server reserves a slot atomically before calling the model and releases it on model errors and empty results. A process crash during inference can leave a reservation counted until reset. Nonempty results include a `usage` object with `limit`, `remaining` and an ISO 8601 `resetsAt`. Exhausted allowances return HTTP 429 with `error: "usage_limit"`, `usage` and a `Retry-After` header in seconds. A busy model returns `generation_busy` separately.
+The client sends a signed StoreKit transaction in `X-Apple-Transaction`. The API verifies the signature, app, product, account token and active subscription with Apple. Each operation has one usage counter shared across plan changes. See [release setup](../RELEASE.md) for configuration.
+
+The server reserves a slot atomically before calling the model and releases it on model errors and empty results. A process crash during inference can leave a reservation counted until reset. Nonempty results include a `usage` object with `limit`, `remaining` and an ISO 8601 `resetsAt`. Exhausted allowances return HTTP 429 with `error: "usage_limit"`, `usage` and, except for PDF import, a `Retry-After` header in seconds. A busy model returns `generation_busy` separately.
 
 Set `NODE_ENV=production` and `DATABASE_URL` on the server. In production, AI requests fail closed without a database. Local development without PostgreSQL uses per-process counters that reset on restart.
