@@ -95,17 +95,17 @@ test("database pages preserve successful boards across failures and expire close
   assert.equal(restored.length, 3);
 });
 
-test("PostgreSQL reserves only five concurrent matches per account", { skip }, async t => {
+test("PostgreSQL reserves only two concurrent matches per Free account", { skip }, async t => {
   const { db } = await import("../src/database.ts");
   const { reserveUsage } = await import("../src/usage.ts");
   const owner = crypto.randomUUID();
   t.after(() => db`delete from rolestitch.ai_usage where owner = ${owner}`);
   const requests = await Promise.all(Array.from({ length: 12 }, () => reserveUsage(owner, "match")));
-  assert.equal(requests.filter(r => r.allowed).length, 5);
+  assert.equal(requests.filter(r => r.allowed).length, 2);
   await requests.find(r => r.allowed).release();
   assert.equal((await reserveUsage(owner, "match")).usage.remaining, 0);
   assert.equal((await reserveUsage(owner, "resume")).usage.remaining, 2);
-  assert.equal((await reserveUsage(owner, "match", new Date(requests[0].usage.resetsAt))).usage.remaining, 4);
+  assert.equal((await reserveUsage(owner, "match", new Date(requests[0].usage.resetsAt))).usage.remaining, 1);
 });
 
 test("profile backups are isolated, reject stale writes and support deletion", { skip }, async t => {

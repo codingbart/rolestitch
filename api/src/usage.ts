@@ -6,7 +6,7 @@ const local = new Map<string, { resetsAt: number; used: number }>();
 // Reserve before inference so concurrent workers cannot spend the same final slot.
 export async function reserveUsage(owner: string, operation: Operation, now = new Date(), pro = false) {
   const match = operation === "match";
-  const limit = match ? (pro ? 50 : 5) : (pro ? 30 : 3);
+  const limit = match ? (pro ? 50 : 2) : (pro ? 30 : 3);
   return reserve(owner, operation, limit, match, now);
 }
 

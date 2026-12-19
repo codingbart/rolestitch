@@ -116,7 +116,7 @@ Run migration 0002 before serving AI requests. PostgreSQL keeps one counter per 
 
 | Operation | Free | Pro | Reset in UTC |
 | --- | --- | --- | --- |
-| `POST /match` | 5 | 50 | Daily at midnight |
+| `POST /match` | 2 | 50 | Daily at midnight |
 | `POST /generate-resume` | 3 | 30 | First day of each month |
 | `POST /import-resume` | 3 | 30 | First day of each month |
 | `POST /interview` | 3 | 30 | First day of each month |

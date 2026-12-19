@@ -47,7 +47,7 @@ struct ProView: View {
                     .font(.headline).foregroundStyle(Palette.lime)
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
                     GridRow { Text("AI tools"); Text("Free"); Text("Pro").foregroundStyle(Palette.lime) }.bold()
-                    GridRow { Text("Matches / day"); Text("5"); Text("50") }
+                    GridRow { Text("Matches / day"); Text("2"); Text("50") }
                     ForEach(["Tailored resumes", "PDF imports", "Interview sessions", "Answer reviews"], id: \.self) { label in
                         GridRow { Text(label + " / month"); Text("3"); Text("30") }
                     }

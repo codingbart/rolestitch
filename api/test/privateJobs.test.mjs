@@ -31,7 +31,7 @@ test("private jobs use supplied notes without fetching a posting and consume nor
   const result = await analyzeProfile(request({ ...details, url: "https://example.org" }), "match", owner);
   assert.equal(result.status, 200);
   assert.equal(result.body.revision, "8452b3cd280c4d2504dc9528ef7de65f041222fdd9857478830a150f26425764");
-  assert.equal(result.body.usage.remaining, 4);
+  assert.equal(result.body.usage.remaining, 1);
   assert.equal((await analyzeProfile(request(details), "interview", owner)).body.questions.length, 5);
   assert.deepEqual((await analyzeProfile(request(details), "resume", owner)).body.selectedIDs, ["skills.0"]);
   assert.equal(calls, 3);

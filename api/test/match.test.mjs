@@ -50,7 +50,7 @@ test("Lever jobs survive a partial outage and matches reference real quotes and 
   model = "empty";
   assert.deepEqual((await analyzeProfile(request(), "match", "user_one")).body.checks, []);
   model = "ok";
-  for (let remaining = 4; remaining >= 0; remaining--) {
+  for (let remaining = 1; remaining >= 0; remaining--) {
     const result = await analyzeProfile(request(), "match", "user_one");
     assert.equal(result.status, 200);
     assert.deepEqual(result.body.checks, [supported, missing]);
@@ -58,6 +58,8 @@ test("Lever jobs survive a partial outage and matches reference real quotes and 
   }
   const denied = await analyzeProfile(request(), "match", "user_one");
   assert.equal(denied.status, 429);
+  assert.equal(denied.body.usage.limit, 2);
+  assert.equal(denied.body.usage.remaining, 0);
   assert.equal(denied.body.error, "usage_limit");
   assert.ok(denied.retryAfter > 0);
   assert.equal((await analyzeProfile(request(), "match", "user_two")).status, 200);

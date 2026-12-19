@@ -24,7 +24,7 @@ test("subscriptions require Apple verification and allowances stay separate", as
   await assert.rejects(hasPro("a", "invalid"));
   for (const mode of ["resume", "import", "interview", "match"]) {
     const free = await reserveUsage("new", mode);
-    assert.equal(free.usage.limit, mode === "match" ? 5 : 3);
+    assert.equal(free.usage.limit, mode === "match" ? 2 : 3);
     const pro = await reserveUsage("new", mode, new Date(), true);
     assert.equal(pro.usage.remaining, mode === "match" ? 48 : 28);
   }
