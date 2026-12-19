@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101110" />
+    <title>RoleStitch — Job board partnerships</title>
+    <meta
+      name="description"
+      content="Explore a listing partnership with RoleStitch, the iPhone app that helps candidates find roles and apply on your job board."
+    />
+    <meta property="og:title" content="RoleStitch — Job board partnerships" />
+    <meta
+      property="og:description"
+      content="Reach candidates on iPhone and bring them back to your job board to apply."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="assets/mark.png" />
+    <link rel="preload" href="assets/manrope.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/serif.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script src="site.js" defer></script>
+  </head>
+  <body id="top">
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8" /></symbol>
+      <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></symbol>
+      <symbol id="logo" viewBox="0 0 44 40">
+        <path d="M8 11V8a4 4 0 0 1 3-4L33 .7a4 4 0 0 1 4.7 3.2L39 16Z" fill="#a2b455" />
+        <path d="M32.2 1.8q.4 5.2 5.5 5.9-5.1.5-5.5 5.9-.5-5.4-5.6-5.9 5.1-.7 5.6-5.9" fill="#141514" />
+        <path
+          d="M0 13a5 5 0 0 1 5-5h11c4 0 5 5 9 5h14a5 5 0 0 1 5 5v16a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5Z"
+          fill="#ddf66a"
+        />
+        <path
+          d="m15 24 5 5 10-10"
+          fill="none"
+          stroke="#101110"
+          stroke-width="3.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="apple" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M17.1.9c.1 1.3-.5 2.7-1.3 3.6-.9 1-2.2 1.7-3.5 1.6-.2-1.3.5-2.7 1.3-3.6C14.5 1.6 16 .9 17.1.9ZM21.5 17c-.5 1.2-.8 1.8-1.4 2.8-.9 1.4-2.2 3.2-3.8 3.2-1.4 0-1.8-.9-3.8-.9s-2.6.9-3.9.9c-1.6 0-2.8-1.6-3.8-3.1-2.7-4.1-3-9-.9-11.6 1.4-1.6 3.4-2.3 5.3-1.9 1.2.3 2.2.9 3.2.9 1.1 0 2.8-1.1 4.5-1.1 1.8 0 3.4.8 4.5 2.2-3.9 2.2-3.3 7.1.1 8.6Z"
+        />
+      </symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="7.5" />
+        <path d="m16 16 6 6M7.5 11l2 2 4-4" />
+      </symbol>
+      <symbol id="spark" viewBox="0 0 24 24">
+        <path d="M10 3c1 7 2 8 9 9-7 1-8 2-9 9-1-7-2-8-9-9 7-1 8-2 9-9ZM19 1v6m-3-3h6m-2 13v5m-2.5-2.5h5" />
+      </symbol>
+      <symbol id="doc" viewBox="0 0 24 24">
+        <path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM13 2v6h6M8 12h7M8 16h5" />
+      </symbol>
+    </svg>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="wrap">
+      <a class="brand" href="#top"
+        ><svg aria-hidden="true"><use href="#logo" /></svg>RoleStitch</a
+      >
+      <button class="menu" aria-controls="links" aria-expanded="false" aria-label="Toggle navigation">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18" /></svg>
+      </button>
+      <nav id="links" aria-label="Main">
+        <a href="#features">How it works</a><a href="#tour">App tour</a><a href="#faq">FAQ</a>
+        <a href="#partners" class="partner-link"
+          >Partner with us <svg class="icon"><use href="#out" /></svg
+        ></a>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero" aria-labelledby="headline">
+        <canvas aria-hidden="true" id="threads"></canvas>
+        <div class="wrap intro">
+          <div class="pitch">
+            <h1 id="headline">Your job board,<br /><em>in their pocket.</em></h1>
+            <p>
+              RoleStitch helps candidates discover your listings on iPhone, check their fit and tailor a
+              resume with AI. They apply on your site.
+            </p>
+            <div class="actions">
+              <a class="primary" href="#partners"
+                >Explore a pilot <svg class="icon"><use href="#arrow" /></svg
+              ></a>
+              <a class="availability" href="#tour"
+                ><svg class="icon"><use href="#apple" /></svg>Preview iOS app</a
+              >
+            </div>
+          </div>
+          <div class="art">
+            <div class="phone">
+              <img
+                src="assets/01-jobs.png"
+                width="1206"
+                height="2622"
+                alt="RoleStitch on iPhone with a list of jobs in Poland"
+                fetchpriority="high"
+              />
+              <i></i>
+            </div>
+            <div class="match float" aria-label="Example match result">
+              <svg class="icon"><use href="#spark" /></svg>
+              <div>
+                <small>AI Match</small><strong>83% <span>match</span></strong>
+              </div>
+            </div>
+            <div class="resume float">
+              <svg class="icon"><use href="#doc" /></svg>
+              <div><small>Tailored resume</small><strong>Ready to export</strong></div>
+              <svg class="icon check"><use href="#tick" /></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="features wrap" id="features" aria-label="Features">
+        <article>
+          <svg class="icon"><use href="#search" /></svg>
+          <h2>Job discovery</h2>
+          <p>Candidates find your listings by field, location and work mode.</p>
+        </article>
+        <article>
+          <svg class="icon"><use href="#spark" /></svg>
+          <h2>AI matching</h2>
+          <p>Each match shows which job requirements the candidate’s experience supports.</p>
+        </article>
+        <article>
+          <svg class="icon"><use href="#doc" /></svg>
+          <h2>Tailored resumes</h2>
+          <p>Candidates review a resume tailored to the opening before exporting a PDF.</p>
+        </article>
+        <article>
+          <svg class="icon"><use href="#out" /></svg>
+          <h2>Back to your site</h2>
+          <p>
+            The application link leads to the original listing, keeping your application process in place.
+          </p>
+        </article>
+      </section>
+      <section class="tour" id="tour" aria-labelledby="tour-title">
+        <div class="wrap tour-grid">
+          <div class="tour-copy">
+            <h2 id="tour-title">Inside <em>RoleStitch</em></h2>
+            <div aria-live="polite" aria-atomic="true">
+              <h3 id="step-title">Choose a field</h3>
+              <p id="step-text">
+                Candidates choose the fields they want to explore, from healthcare to software development.
+              </p>
+            </div>
+            <div class="controls">
+              <button aria-label="Previous screen" id="prev">
+                <svg class="icon"><use href="#arrow" /></svg>
+              </button>
+              <span id="position">1 / 5</span>
+              <button aria-label="Next screen" id="next">
+                <svg class="icon"><use href="#arrow" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="tour-art">
+            <div class="phone">
+              <img
+                id="screen"
+                src="assets/04-fields.png"
+                width="1206"
+                height="2622"
+                loading="lazy"
+                alt="Career fields in the onboarding flow"
+              /><i></i>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap faq" id="faq" aria-labelledby="questions">
+        <h2 id="questions">Partner<br /><em>questions</em></h2>
+        <div>
+          <details>
+            <summary>What would a pilot involve?</summary>
+            <p>
+              We suggest starting with one category and a small set of listings. Together we’d agree on the
+              trial period, how to measure referrals and when to review results.
+            </p>
+          </details>
+          <details>
+            <summary>How would you get our listings?</summary>
+            <p>
+              We’d use a feed, API or export you authorize. Before launch, we’d agree on which fields to
+              display, how to credit your board and how to update or remove expired jobs.
+            </p>
+          </details>
+          <details>
+            <summary>Where do candidates apply?</summary>
+            <p>
+              On your site. Each listing would link back to its original page. We can agree on campaign tags
+              so you can identify visits from RoleStitch.
+            </p>
+          </details>
+          <details>
+            <summary>How would AI use our job descriptions?</summary>
+            <p>
+              With your permission, relevant job details and candidate profile excerpts would go to Anthropic
+              for matching and resume tailoring. We’d agree on permitted uses before enabling those features
+              for your listings.
+            </p>
+          </details>
+          <details>
+            <summary>Is RoleStitch live?</summary>
+            <p>
+              The app is in development for iOS 26 and later. The tour shows the current build. The sample 83%
+              score means the profile supports five out of six requirements. It doesn’t predict a hiring
+              decision.
+            </p>
+          </details>
+        </div>
+      </section>
+      <section id="partners">
+        <div class="wrap partner-content">
+          <div>
+            <h2>Let’s <em>run a pilot.</em></h2>
+            <p>
+              We’re looking for job boards to test one category with us. Start with a link to your board and
+              the roles you’d like to feature.
+            </p>
+          </div>
+          <a class="primary" href="https://github.com/codingbart"
+            >Developer on GitHub <svg class="icon"><use href="#out" /></svg
+          ></a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="#top"
+        ><svg aria-hidden="true"><use href="#logo" /></svg>RoleStitch</a
+      >
+      <span>© 2026 RoleStitch</span>
+      <a href="#top"
+        >Back to top <svg class="icon"><use href="#arrow" /></svg
+      ></a>
+    </footer>
+  </body>
+</html>
