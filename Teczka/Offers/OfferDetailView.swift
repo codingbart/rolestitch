@@ -3,6 +3,7 @@ import SwiftUI
 import UserNotifications
 
 struct OfferDetailView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(TeczkaStore.self) private var store
     @State private var showsOriginal = false
     @State private var liveDescription: JobsAPI.JobDescription?
@@ -12,7 +13,35 @@ struct OfferDetailView: View {
     @State private var confirmingRemoval = false
     @State private var saveFailed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let offer: JobOffer
+    @State private var editingJob = false
+    private let initial: JobOffer
+
+    init(offer: JobOffer) { initial = offer }
+
+    private var offer: JobOffer {
+        guard initial.isPrivate else { return initial }
+        return store.savedJobs.first(where: { $0.id == initial.id }) ?? initial
+    }
+
+    private var companyControl: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let item = store.discovery.searches.first(where: { $0.followedCompany == offer.company }) {
+                HStack {
+                    Button("Unfollow " + offer.company, systemImage: "checkmark") {
+                        store.discovery.delete(item)
+                        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [item.id.uuidString])
+                    }.buttonStyle(.glass)
+                    SearchAlarm(item: item)
+                }
+                Text(item.alertSince == nil ? "Saved in Filters. Tap the bell for new jobs." : "New job alerts enabled.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Button("Follow " + offer.company, systemImage: "plus") {
+                    store.discovery.follow(offer.company)
+                }.buttonStyle(.glass)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     var body: some View {
         ScrollView {
@@ -32,6 +61,10 @@ struct OfferDetailView: View {
                     Text("Source: \(offer.sourceName)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+
+                if !offer.isPrivate, !offer.company.isEmpty, offer.company.utf16.count <= 120 {
+                    companyControl
                 }
 
                 if let job = store.application(for: offer) {
@@ -68,16 +101,23 @@ struct OfferDetailView: View {
                         .font(.subheadline)
                         .foregroundStyle(Palette.coral)
                 }
-                JobMatchCard(offer: offer, items: store.resume?.careerProfileItems ?? [], demo: store.usesDemoResume,
-                             revision: liveDescription?.revision)
-                    .id(store.resume?.data)
-                NavigationLink {
-                    InterviewView(offer: offer)
-                } label: {
-                    Label("Interview Prep", systemImage: "bubble.left.and.bubble.right")
-                        .frame(maxWidth: .infinity)
+                if offer.isPrivate, store.isSaved(offer) {
+                    Button(offer.supportsAI ? "Edit Job" : "Add requirements for AI", systemImage: "pencil") {
+                        editingJob = true
+                    }.buttonStyle(.glass)
                 }
-                .buttonStyle(.glass)
+                if offer.supportsAI {
+                    JobMatchCard(offer: offer, items: store.resume?.careerProfileItems ?? [], demo: store.usesDemoResume,
+                                 revision: offer.isPrivate ? offer.revision : liveDescription?.revision)
+                        .id(store.resume?.data).id(offer.revision)
+                    NavigationLink {
+                        InterviewView(offer: offer)
+                    } label: {
+                        Label("Interview Prep", systemImage: "bubble.left.and.bubble.right")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass)
+                }
                 liveContent
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,12 +148,14 @@ struct OfferDetailView: View {
         .alert("Couldn’t Update Saved Jobs", isPresented: $saveFailed) { Button("OK", role: .cancel) {} }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                NavigationLink {
-                    ResumeGenerationView(offer: offer)
-                } label: {
-                    Label("Generate Resume", systemImage: "sparkles")
+                if offer.supportsAI {
+                    NavigationLink {
+                        ResumeGenerationView(offer: offer)
+                    } label: {
+                        Label("Generate Resume", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.primaryAction)
                 }
-                .buttonStyle(.primaryAction)
                 if offer.originalURL != nil {
                     Button("Open Original Posting", systemImage: "safari") {
                         showsOriginal = true
@@ -126,8 +168,9 @@ struct OfferDetailView: View {
             .background(Palette.canvas)
         }
         .task {
-            if liveDescription == nil { await loadDescription() }
+            if !offer.isPrivate && liveDescription == nil { await loadDescription() }
         }
+        .sheet(isPresented: $editingJob) { AddJobView(existing: offer) }
         .fullScreenCover(isPresented: $showsOriginal) {
             if let url = offer.originalURL {
                 JobBrowser(url: url).ignoresSafeArea()
@@ -139,6 +182,7 @@ struct OfferDetailView: View {
         let reminderID = store.application(for: offer)?.reminderID
         do {
             try store.toggleSaved(offer)
+            if initial.isPrivate && reminderID != nil { dismiss() }
             if let reminderID {
                 UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [reminderID])
             }
@@ -147,7 +191,14 @@ struct OfferDetailView: View {
 
     @ViewBuilder
     private var liveContent: some View {
-        if descriptionFailed {
+        if offer.isPrivate {
+            if let text = offer.privateDescription, !text.isEmpty {
+                Text(text).textSelection(.enabled)
+            } else {
+                Text("This bookmark contains a link only. Add your own summary to use AI Match, Interview Prep and resume tailoring.")
+                    .foregroundStyle(.secondary)
+            }
+        } else if descriptionFailed {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Couldn’t load the job description.")
                     .foregroundStyle(.secondary)

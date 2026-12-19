@@ -133,6 +133,16 @@ final class TeczkaStore {
         }
     }
 
+    func updatePrivateJob(_ offer: JobOffer, replacing previous: JobOffer) throws {
+        guard offer.isPrivate, offer.id == previous.id, let job = application(for: offer),
+              let index = savedJobs.firstIndex(where: { $0.id == offer.id }),
+              savedJobs[index].revision == previous.revision, savedJobs[index].originalURL == previous.originalURL,
+              savedJobs[index].company == previous.company, savedJobs[index].location == previous.location else { throw CocoaError(.fileWriteUnknown) }
+        job.offerData = try JSONEncoder().encode(offer)
+        try persist()
+        savedJobs[index] = offer
+    }
+
     func toggleSaved(_ offer: JobOffer) throws {
         if let job = application(for: offer) {
             context.delete(job)
@@ -223,7 +233,9 @@ extension TeczkaStore {
         var restored: [String: TrackedJob] = [:]
         for entry in snapshot.applications {
             let id = entry.job.id
-            guard restored[id] == nil, entry.job.originalURL?.scheme == "https",
+            let validLink = entry.job.originalURL.map { SharedJob.webURL($0.absoluteString) != nil }
+                ?? (entry.job.isPrivate && entry.job.supportsAI)
+            guard restored[id] == nil, validLink,
                   ApplicationStage(rawValue: entry.stage) != nil else { throw CocoaError(.fileReadCorruptFile) }
             let job = try TrackedJob(owner: owner, offer: entry.job, savedAt: entry.date)
             job.stageName = entry.stage

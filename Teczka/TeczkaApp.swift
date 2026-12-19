@@ -1,3 +1,4 @@
+import WidgetKit
 import ClerkKit
 import ClerkKitUI
 import SwiftUI
@@ -44,6 +45,9 @@ private struct RoleStitchTabs: View {
     @AppStorage(OnboardingView.completedKey) private var onboarded = false
     @State private var store: TeczkaStore?
     @State private var sync: AutomaticSync?
+    @AppStorage(TrackerSnapshot.preference) private var showCounts = false
+    @State private var selectedTab = 0
+    @State private var sharedJob: SharedJob?
     @State private var failed = false
 
     var body: some View {
@@ -55,6 +59,8 @@ private struct RoleStitchTabs: View {
                 .environment(store)
                 .environment(sync)
                 .onChange(of: store.changes) { sync.schedule(store) }
+                .onChange(of: store.changes, initial: true) { publishWidget(store) }
+                .onChange(of: showCounts) { publishWidget(store) }
                 .onChange(of: scenePhase, initial: true) {
                     if scenePhase == .active {
                         UserDefaults.standard.set(userID ?? "", forKey: "alerts.active")
@@ -75,6 +81,23 @@ private struct RoleStitchTabs: View {
                 ProgressView().task { load() }
             }
         }
+        .onOpenURL { url in
+            if url.scheme == "rolestitch", url.host() == "saved" { selectedTab = 1 }
+        }
+    }
+
+    private func publishWidget(_ store: TeczkaStore) {
+        let snapshot = showCounts ? TrackerSnapshot(
+            tracked: store.savedJobs.count,
+            submitted: store.savedJobs.filter(store.isApplied).count,
+            interviewing: store.savedJobs.filter { store.application(for: $0)?.stage == .interview }.count
+        ) : nil
+        do {
+            try TrackerSnapshot.update(snapshot)
+            WidgetCenter.shared.reloadTimelines(ofKind: TrackerSnapshot.kind)
+        } catch {
+            if showCounts { showCounts = false }
+        }
     }
 
     private func load() {
@@ -87,15 +110,24 @@ private struct RoleStitchTabs: View {
     }
 
     private var tabs: some View {
-        TabView {
-            Tab("Jobs", systemImage: "briefcase") {
-                NavigationStack { OffersView() }
+        TabView(selection: $selectedTab) {
+            Tab("Jobs", systemImage: "briefcase", value: 0) {
+                NavigationStack { OffersView { selectedTab = 1 } }
             }
-            Tab("Saved", systemImage: "bookmark") {
+            Tab("Saved", systemImage: "bookmark", value: 1) {
                 NavigationStack { OffersView(savedOnly: true) }
             }
-            Tab("My Resume", systemImage: "person.text.rectangle") {
+            Tab("My Resume", systemImage: "person.text.rectangle", value: 2) {
                 NavigationStack { ResumeLibraryView() }
+            }
+        }
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active && sharedJob == nil { sharedJob = ShareInbox.shared?.next() }
+        }
+        .sheet(item: $sharedJob, onDismiss: { sharedJob = ShareInbox.shared?.next() }) { draft in
+            AddJobView(shared: draft) { job in
+                try? ShareInbox.shared?.remove(draft)
+                if job != nil { selectedTab = 1 }
             }
         }
     }

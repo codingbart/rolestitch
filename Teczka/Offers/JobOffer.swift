@@ -13,9 +13,13 @@ struct JobOffer: Codable, Identifiable {
     var postedAt: Double?
     var firstSeen: Double?
     var revision: String?
+    var privateDescription: String?
+    var isPrivate: Bool { id.hasPrefix("private:") }
+    var supportsAI: Bool { !isPrivate || privateDescription?.isEmpty == false }
 
     var sourceName: String {
         switch id.split(separator: ":").first {
+        case "private": SharedJob.board(originalURL) ?? originalURL?.host() ?? "Added by you"
         case "smart": "SmartRecruiters"
         case "ashby": "Ashby"
         case "lever": "Lever"

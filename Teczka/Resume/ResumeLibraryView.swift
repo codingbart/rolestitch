@@ -25,6 +25,14 @@ struct ResumeLibraryView: View {
                     .listRowBackground(Color.clear)
             }
 
+            Section {
+                NavigationLink { ResumeAuditView() } label: {
+                    LabeledContent {
+                        if let personalResume { Text("\(ResumeAudit(personalResume).score) / 100") }
+                    } label: { Label("Resume Score", systemImage: "checklist") }
+                }
+            }
+
             Section("Resume Files") {
                 if personalResume != nil {
                     Button("Import PDF", systemImage: "doc.richtext") { importingPDF = true }

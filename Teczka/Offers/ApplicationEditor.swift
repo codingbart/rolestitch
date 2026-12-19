@@ -11,6 +11,7 @@ struct ApplicationEditor: View {
     @State private var notes: String
     @State private var snapshot: Data?
     @State private var reminder: Date?
+    @State private var showCalendar = false
     @State private var saving = false
     @State private var failure: String?
 
@@ -84,6 +85,14 @@ struct ApplicationEditor: View {
                 } footer: {
                     if reminder != nil { Text("RoleStitch will notify you on this device at the selected time.") }
                 }
+                Section {
+                    Button("Add Interview to Calendar", systemImage: "calendar.badge.plus") { showCalendar = true }
+                } footer: {
+                    Text("Review the interview time in Calendar. Events are saved separately from your reminder and application.")
+                }
+            }
+            .sheet(isPresented: $showCalendar) {
+                InterviewCalendar(offer: offer, start: .now.addingTimeInterval(3600))
             }
             .navigationTitle("Application")
             .navigationBarTitleDisplayMode(.inline)

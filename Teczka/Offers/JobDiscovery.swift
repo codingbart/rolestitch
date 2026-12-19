@@ -27,6 +27,7 @@ struct SavedSearch: Identifiable, Codable {
     let name: String
     let search: JobSearch
     var alertSince: Date?
+    var followedCompany: String?
 }
 
 struct HiddenJob: Identifiable, Codable {
@@ -82,6 +83,15 @@ final class JobDiscovery {
         let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
         searches.insert(SavedSearch(id: UUID(), name: title, search: search), at: 0)
+        defaults.set(try? JSONEncoder().encode(searches), forKey: prefix + "searches")
+    }
+
+    func follow(_ company: String) {
+        let name = company.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.utf16.count <= 120,
+              !searches.contains(where: { $0.followedCompany == name }) else { return }
+        let search = JobSearch(text: "", region: .all, specialties: [], filters: JobFilters(companies: [name]))
+        searches.insert(SavedSearch(id: UUID(), name: name, search: search, followedCompany: name), at: 0)
         defaults.set(try? JSONEncoder().encode(searches), forKey: prefix + "searches")
     }
 

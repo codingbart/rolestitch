@@ -19,7 +19,7 @@ struct JobFiltersView: View {
                         ForEach(discovery.searches) { item in
                             HStack {
                                 Button { finish(item.search) } label: {
-                                    Label(item.name, systemImage: "bookmark")
+                                    Label(item.name, systemImage: item.followedCompany == nil ? "bookmark" : "building.2")
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .buttonStyle(.borderless)

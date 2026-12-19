@@ -3,8 +3,10 @@ import SwiftUI
 struct OffersView: View {
     @Environment(TeczkaStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("jobs.forYou") private var forYou = false
     @State private var filters = JobFilters()
     @State private var returningFromBackground = false
+    @State private var addingJob = false
     @State private var showingFilters = false
     @State private var lastHidden: HiddenJob?
     @State private var stage: ApplicationStage?
@@ -20,7 +22,9 @@ struct OffersView: View {
     let savedOnly: Bool
     private let specialtyKey: String
 
-    init(savedOnly: Bool = false) {
+    private let onAdded: () -> Void
+    init(savedOnly: Bool = false, onAdded: @escaping () -> Void = {}) {
+        self.onAdded = onAdded
         self.savedOnly = savedOnly
         if !savedOnly {
             let mode = UserDefaults.standard.string(forKey: "jobs.mode").flatMap(JobFilters.Mode.init)
@@ -50,10 +54,16 @@ struct OffersView: View {
         }
     }
 
+    private var recommendations: JobRecommendations {
+        JobRecommendations(profile: store.usesDemoResume ? nil : store.resume, saved: store.savedJobs)
+    }
+
     private var visibleJobs: [JobOffer] {
-        (feed?.jobs ?? []).filter {
-            store.discovery.hidden[$0.id] == nil && (!filters.hideApplied || !store.isApplied($0))
-        }
+        (feed?.jobs ?? []).filter { isVisible($0) }
+    }
+
+    private func isVisible(_ offer: JobOffer) -> Bool {
+        store.discovery.hidden[offer.id] == nil && (!filters.hideApplied || !store.isApplied(offer))
     }
 
     private var jobCount: Int? {
@@ -76,6 +86,12 @@ struct OffersView: View {
                     .pickerStyle(.segmented)
 
                     specialtyFilters(count: jobCount)
+                    if forYou {
+                        Text(recommendations.hasSignals
+                             ? "Each batch is sorted on device using your profile and saved jobs."
+                             : "Save a job or add your profile to personalize this feed. Showing latest jobs for now.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
 
                     if loadingFailed && feed?.query == query {
                         Label("Couldn’t refresh. Showing previously loaded jobs.", systemImage: "wifi.slash")
@@ -104,6 +120,13 @@ struct OffersView: View {
                 } else {
                     let results = savedOnly ? filteredSavedJobs : visibleJobs
                     if savedOnly && (!store.savedJobs.isEmpty || hasFilters) {
+                        if let first = store.savedJobs.first, let second = store.savedJobs.dropFirst().first {
+                            NavigationLink {
+                                CompareJobsView(first: first, second: second)
+                            } label: {
+                                Label("Compare Saved Jobs", systemImage: "rectangle.split.2x1")
+                            }.buttonStyle(.glass)
+                        }
                         specialtyFilters(count: results.count)
                     }
                     if !savedOnly && results.isEmpty && feed?.nextCursor != nil {
@@ -121,7 +144,16 @@ struct OffersView: View {
         .navigationTitle(savedOnly ? "Saved" : "Jobs")
         .searchable(text: $search, prompt: "Job title, company, or city")
         .toolbar {
-            if !savedOnly {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Add Job", systemImage: "plus") { addingJob = true }
+            }
+            if savedOnly {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink { JobInsightsView() } label: {
+                        Label("Insights", systemImage: "chart.bar.xaxis")
+                    }
+                }
+            } else {
                 ToolbarItem(placement: .topBarLeading) {
                     AccountControl().labelStyle(.titleAndIcon)
                 }
@@ -129,6 +161,17 @@ struct OffersView: View {
                     Button("Filters", systemImage: "slider.horizontal.3") { showingFilters = true }
                         .tint(filters == JobFilters() ? .primary : Palette.lime)
                 }
+            }
+        }
+        .sheet(isPresented: $addingJob) {
+            AddJobView { offer in
+                guard offer != nil else { return }
+                if savedOnly {
+                    stage = nil
+                    specialties = []
+                    search = ""
+                }
+                onAdded()
             }
         }
         .sheet(isPresented: $showingFilters) {
@@ -263,6 +306,16 @@ struct OffersView: View {
                         Label(stage?.rawValue ?? "All statuses", systemImage: "line.3.horizontal.decrease.circle")
                     }
                 }
+                if !savedOnly {
+                    Menu {
+                        Picker("Sort jobs", selection: $forYou) {
+                            Text("Latest").tag(false)
+                            Text("For You").tag(true)
+                        }
+                    } label: {
+                        Label(forYou ? "For You" : "Latest", systemImage: "arrow.up.arrow.down")
+                    }
+                }
                 if let count {
                     Text(count == 1 ? "1 job" : "\(count) jobs")
                         .foregroundStyle(.secondary)
@@ -306,26 +359,31 @@ struct OffersView: View {
             }
         } else {
             let hash = SavedMatch.fingerprint(store.resume?.careerProfileItems ?? [])
+            let ranked = !savedOnly && forYou
+                ? recommendations.ranked(feed?.jobs ?? []).filter { isVisible($0.offer) }
+                : offers.map { JobRecommendations.Result(offer: $0, reason: nil) }
             let showFeatured = !savedOnly && search.isEmpty
-            if showFeatured, let featured = offers.first {
+            if showFeatured, let first = ranked.first {
+                let featured = first.offer
                 NavigationLink {
                     OfferDetailView(offer: featured)
                 } label: {
-                    FeaturedOffer(offer: featured, isNew: store.discovery.isNew(featured), score: store.matchScore(for: featured, profileHash: hash))
+                    FeaturedOffer(offer: featured, reason: first.reason, isNew: store.discovery.isNew(featured), score: store.matchScore(for: featured, profileHash: hash))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("job-\(featured.id)")
                 .contextMenu { hideAction(featured) }
             }
 
-            let remaining = showFeatured ? Array(offers.dropFirst()) : offers
+            let remaining = showFeatured ? Array(ranked.dropFirst()) : ranked
             let threshold = remaining.dropLast(5).last?.id
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(remaining) { offer in
+                ForEach(remaining) { result in
+                    let offer = result.offer
                     NavigationLink {
                         OfferDetailView(offer: offer)
                     } label: {
-                        OfferRow(job: savedOnly ? store.application(for: offer) : nil, offer: offer,
+                        OfferRow(job: savedOnly ? store.application(for: offer) : nil, offer: offer, reason: result.reason,
                                  isNew: !savedOnly && store.discovery.isNew(offer),
                                  score: store.matchScore(for: offer, profileHash: hash))
                     }
@@ -406,6 +464,7 @@ struct OffersView: View {
 
 private struct FeaturedOffer: View {
     let offer: JobOffer
+    let reason: String?
     let isNew: Bool
     let score: Int?
 
@@ -418,6 +477,7 @@ private struct FeaturedOffer: View {
                 .background(Palette.canvas, in: Circle())
                 .accessibilityHidden(true)
             JobBadges(isNew: isNew, score: score, featured: true)
+            if let reason { Text(reason).font(.caption.bold()) }
             Text(offer.title)
                 .font(.largeTitle.bold())
             Text(offer.company)
@@ -441,6 +501,7 @@ private struct FeaturedOffer: View {
 private struct OfferRow: View {
     let job: TrackedJob?
     let offer: JobOffer
+    let reason: String?
     let isNew: Bool
     let score: Int?
 
@@ -466,7 +527,11 @@ private struct OfferRow: View {
                     .font(.caption.weight(.semibold))
                 }
                 JobBadges(isNew: isNew, score: score, featured: false)
+                if let reason { Text(reason).font(.caption.bold()).foregroundStyle(Palette.lime) }
                 Text(offer.title).font(.headline)
+                if offer.isPrivate, offer.title == "Saved job link", let url = offer.originalURL {
+                    Text(url.lastPathComponent).font(.caption).lineLimit(1).foregroundStyle(.secondary)
+                }
                 Text([offer.company, offer.locationDetails].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

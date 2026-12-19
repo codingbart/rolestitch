@@ -57,16 +57,40 @@ struct JobsAPI {
         let usage: AIUsage
     }
 
+    struct Answer: Encodable {
+        let question: String
+        let answer: String
+    }
+
+    struct Review: Decodable {
+        struct Feedback: Decodable {
+            let observation: String
+            let suggestion: String
+        }
+        let feedback: [Feedback]
+        let usage: AIUsage
+    }
+
+    func review(_ job: JobOffer, answers: [Answer]) async throws -> Review {
+        let result: Review = try await analyze("interview-review", job: job, items: [], answers: answers)
+        guard result.feedback.count == answers.count else { throw APIError.unavailable }
+        return result
+    }
+
     func interview(_ job: JobOffer, items: [CareerProfileItem]) async throws -> Interview {
-        try await analyze("interview", job: job, items: items)
+        let session: Interview = try await analyze("interview", job: job, items: items)
+        guard session.questions.count == 5 else { throw APIError.unavailable }
+        return session
     }
 
     func match(_ job: JobOffer, items: [CareerProfileItem]) async throws -> MatchResponse {
         try await analyze("match", job: job, items: items)
     }
 
-    private func analyze<Value: Decodable>(_ path: String, job: JobOffer, items: [CareerProfileItem]) async throws -> Value {
-        let body = try JSONEncoder().encode(GenerationRequest(jobID: job.id, items: items))
+    private func analyze<Value: Decodable>(_ path: String, job: JobOffer, items: [CareerProfileItem],
+                                 answers: [Answer]? = nil) async throws -> Value {
+        let custom = job.isPrivate ? PrivatePosting(title: job.title, description: job.privateDescription ?? "") : nil
+        let body = try JSONEncoder().encode(GenerationRequest(privateJob: custom, jobID: job.id, items: items, answers: answers))
         return try await aiRequest(path, body: body)
     }
 
@@ -114,9 +138,16 @@ struct JobsAPI {
         return try JSONDecoder().decode(Value.self, from: data)
     }
 
+    private struct PrivatePosting: Encodable {
+        let title: String
+        let description: String
+    }
+
     private struct GenerationRequest: Encodable {
+        let privateJob: PrivatePosting?
         let jobID: String
         let items: [CareerProfileItem]
+        let answers: [Answer]?
     }
 
     private struct AnalysisError: Decodable {

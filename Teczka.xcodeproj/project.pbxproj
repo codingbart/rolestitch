@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		200000000000000000000004 /* ClerkKit in Frameworks */ = {isa = PBXBuildFile; productRef = 200000000000000000000002 /* ClerkKit */; };
 		200000000000000000000005 /* ClerkKitUI in Frameworks */ = {isa = PBXBuildFile; productRef = 200000000000000000000003 /* ClerkKitUI */; };
+		400000000000000000000001 /* RoleStitchShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 400000000000000000000002 /* RoleStitchShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		500000000000000000000001 /* RoleStitchTracker.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 500000000000000000000002 /* RoleStitchTracker.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -19,11 +21,42 @@
 			remoteGlobalIDString = 100000000000000000000006;
 			remoteInfo = Teczka;
 		};
+		400000000000000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 100000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 400000000000000000000006;
+			remoteInfo = RoleStitchShare;
+		};
+		500000000000000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 100000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 500000000000000000000006;
+			remoteInfo = RoleStitchTracker;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		400000000000000000000009 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				400000000000000000000001 /* RoleStitchShare.appex in Embed App Extensions */,
+				500000000000000000000001 /* RoleStitchTracker.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		100000000000000000000005 /* Teczka.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Teczka.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		300000000000000000000001 /* TeczkaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TeczkaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		400000000000000000000002 /* RoleStitchShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = RoleStitchShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		500000000000000000000002 /* RoleStitchTracker.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = RoleStitchTracker.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -35,6 +68,21 @@
 		300000000000000000000002 /* Tests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Tests;
+			sourceTree = "<group>";
+		};
+		400000000000000000000003 /* ShareExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		400000000000000000000004 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		500000000000000000000003 /* TrackerWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TrackerWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -63,7 +111,10 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000003 /* Teczka */,
+				400000000000000000000004 /* Shared */,
 				300000000000000000000002 /* Tests */,
+				400000000000000000000003 /* ShareExtension */,
+				500000000000000000000003 /* TrackerWidget */,
 				100000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -72,6 +123,8 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000005 /* Teczka.app */,
+				400000000000000000000002 /* RoleStitchShare.appex */,
+				500000000000000000000002 /* RoleStitchTracker.appex */,
 				300000000000000000000001 /* TeczkaTests.xctest */,
 			);
 			name = Products;
@@ -87,13 +140,17 @@
 				100000000000000000000007 /* Sources */,
 				100000000000000000000008 /* Frameworks */,
 				100000000000000000000009 /* Resources */,
+				400000000000000000000009 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				400000000000000000000007 /* PBXTargetDependency */,
+				500000000000000000000007 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				100000000000000000000003 /* Teczka */,
+				400000000000000000000004 /* Shared */,
 			);
 			name = Teczka;
 			packageProductDependencies = (
@@ -124,6 +181,44 @@
 			productName = TeczkaTests;
 			productReference = 300000000000000000000001 /* TeczkaTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		400000000000000000000006 /* RoleStitchShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 400000000000000000000010 /* Build configuration list for PBXNativeTarget "RoleStitchShare" */;
+			buildPhases = (
+				400000000000000000000008 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				400000000000000000000003 /* ShareExtension */,
+				400000000000000000000004 /* Shared */,
+			);
+			name = RoleStitchShare;
+			productName = RoleStitchShare;
+			productReference = 400000000000000000000002 /* RoleStitchShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		500000000000000000000006 /* RoleStitchTracker */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 500000000000000000000010 /* Build configuration list for PBXNativeTarget "RoleStitchTracker" */;
+			buildPhases = (
+				500000000000000000000008 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				400000000000000000000004 /* Shared */,
+				500000000000000000000003 /* TrackerWidget */,
+			);
+			name = RoleStitchTracker;
+			productName = RoleStitchTracker;
+			productReference = 500000000000000000000002 /* RoleStitchTracker.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -156,6 +251,8 @@
 			targets = (
 				100000000000000000000006 /* Teczka */,
 				300000000000000000000006 /* TeczkaTests */,
+				400000000000000000000006 /* RoleStitchShare */,
+				500000000000000000000006 /* RoleStitchTracker */,
 			);
 		};
 /* End PBXProject section */
@@ -192,6 +289,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		400000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		500000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -199,6 +310,16 @@
 			isa = PBXTargetDependency;
 			target = 100000000000000000000006 /* Teczka */;
 			targetProxy = 300000000000000000000008 /* PBXContainerItemProxy */;
+		};
+		400000000000000000000007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 400000000000000000000006 /* RoleStitchShare */;
+			targetProxy = 400000000000000000000005 /* PBXContainerItemProxy */;
+		};
+		500000000000000000000007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 500000000000000000000006 /* RoleStitchTracker */;
+			targetProxy = 500000000000000000000005 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -231,6 +352,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = RoleStitch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -251,6 +373,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = RoleStitch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -301,6 +424,82 @@
 			};
 			name = Release;
 		};
+		400000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = RoleStitch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Share-Info.plist";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = pl.teczka.app.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		400000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = RoleStitch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Share-Info.plist";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = pl.teczka.app.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		500000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = RoleStitch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Widget-Info.plist";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = pl.teczka.app.tracker;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		500000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = RoleStitch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Widget-Info.plist";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = pl.teczka.app.tracker;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -327,6 +526,24 @@
 			buildConfigurations = (
 				300000000000000000000009 /* Debug */,
 				300000000000000000000010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		400000000000000000000010 /* Build configuration list for PBXNativeTarget "RoleStitchShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				400000000000000000000011 /* Debug */,
+				400000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		500000000000000000000010 /* Build configuration list for PBXNativeTarget "RoleStitchTracker" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				500000000000000000000011 /* Debug */,
+				500000000000000000000012 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

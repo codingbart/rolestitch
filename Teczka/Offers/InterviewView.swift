@@ -15,6 +15,19 @@ struct InterviewView: View {
                 Text(offer.title).font(.title2.bold())
                 Text(offer.company).foregroundStyle(Palette.lime)
             }
+            if !generating {
+                Section {
+                    NavigationLink {
+                        MockInterviewView(offer: offer, questions: session?.questions ?? MockInterviewView.standard)
+                    } label: {
+                        Label("Start Mock Interview", systemImage: "person.bubble")
+                    }
+                } footer: {
+                    Text(session == nil
+                         ? "Practice five standard questions for free. Sign in with a career profile to generate tailored questions."
+                         : "Practice with your five tailored questions.")
+                }
+            }
             if let session {
                 Section {
                     ForEach(session.questions.indices, id: \.self) { i in

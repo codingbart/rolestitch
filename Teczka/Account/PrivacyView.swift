@@ -7,6 +7,7 @@ struct PrivacyView: View {
     @Environment(Clerk.self) private var clerk: Clerk?
     @Environment(TeczkaStore.self) private var store
     @Environment(AutomaticSync.self) private var sync
+    @AppStorage(TrackerSnapshot.preference) private var showCounts = false
     @State private var confirm = false
     @State private var deleting = false
     @State private var failure = ""
@@ -17,12 +18,18 @@ struct PrivacyView: View {
                 Text("Clerk manages sign-in. Your career profile, saved jobs, notes, resumes and AI matches stay on this device unless you upload a copy or enable automatic sync with Supabase.")
                 Text("Cloud Sync lets you delete the cloud copy and keep your local data. Search alerts and interview reminders stay on this device.")
             }
+            Section {
+                Toggle("Show widget counts", isOn: $showCounts)
+            } footer: {
+                Text("Shows counts for the active account or guest on this device. The widget can stay visible until iOS refreshes it.")
+            }
             Section("AI and billing") {
-                Text("AI tools send profile excerpts and job details to the server and may send them to Anthropic. PDF import sends all the text you approve, including any contact details.")
+                Text("AI tools send profile excerpts and job details to the server and may send them to Anthropic. Mock interview answers stay in memory until you leave the practice screen. Requesting feedback sends the questions, answers and job details for AI review. PDF import sends all the text you approve, including any contact details.")
                 Text("The server counts AI requests by account until the allowance resets. Apple handles billing. A token linked to your account verifies your subscription.")
             }
             Section("Job searches") {
-                Text("Searches send your query and filters to the server. Alerts can repeat saved searches in the background. Opening a posting takes you to the employer’s website.")
+                Text("Shared drafts stay on this device until saved or discarded. A saved private job can sync with your account. AI tools use the title and description you provide. RoleStitch does not fetch the linked page.")
+                Text("Searches send your query and filters to the server. Alerts can repeat saved searches in the background. Opening a posting takes you to its original website.")
             }
             if let user = clerk?.user, user.id == store.accountID {
                 Section {
