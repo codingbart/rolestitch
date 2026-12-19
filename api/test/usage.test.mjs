@@ -5,7 +5,7 @@ import { reserveUsage } from "../src/usage.ts";
 test("monthly and daily counters reset in UTC and late releases cannot credit a new period", async () => {
   const last = new Date("2026-12-31T23:59:59Z");
   const next = new Date("2027-01-01T00:00:00Z");
-  for (const [mode, limit] of [["match", 5], ["resume", 3]]) {
+  for (const [mode, limit] of [["match", 5], ["resume", 3], ["review", 3], ["interview", 3]]) {
     const reserve = date => reserveUsage("example", mode, date);
     const first = await reserve(last);
     assert.equal(first.usage.resetsAt, next.toISOString());

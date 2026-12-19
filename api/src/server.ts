@@ -28,7 +28,7 @@ createServer(async (request, response) => {
     return;
   }
   const account = request.method === "GET" && url?.pathname === "/me";
-  const analysis = request.method === "POST" && url && ["/generate-resume", "/match", "/interview", "/import-resume"].includes(url.pathname);
+  const analysis = request.method === "POST" && url && ["/generate-resume", "/match", "/interview", "/interview-review", "/import-resume"].includes(url.pathname);
   const profile = url?.pathname === "/profile" && ["GET", "PUT", "DELETE"].includes(request.method ?? "");
   if (url && (account || analysis || profile)) {
     response.setHeader("Cache-Control", "no-store");
@@ -66,7 +66,8 @@ createServer(async (request, response) => {
       } catch { send(503, { error: "import_unavailable" }); }
       return;
     }
-    const mode = url.pathname === "/match" ? "match" : url.pathname === "/interview" ? "interview" : "resume";
+    const mode = url.pathname === "/interview-review" ? "review" :
+      url.pathname === "/match" ? "match" : url.pathname === "/interview" ? "interview" : "resume";
     const result = await analyzeProfile(request, mode, session.userId, pro);
     if (result.retryAfter) response.setHeader("Retry-After", result.retryAfter);
     send(result.status, result.body);

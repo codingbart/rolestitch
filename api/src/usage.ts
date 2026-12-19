@@ -1,6 +1,6 @@
 import { db } from "./database.ts";
 
-export type Operation = "match" | "resume" | "import" | "interview";
+export type Operation = "match" | "resume" | "import" | "interview" | "review";
 const local = new Map<string, { resetsAt: number; used: number }>();
 
 // Reserve before inference so concurrent workers cannot spend the same final slot.

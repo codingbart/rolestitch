@@ -108,6 +108,7 @@ Migration 0004 adds a private, versioned cloud copy per Clerk account. The app u
 - `GET /jobs?after=1767225600000` filters by first discovery in Unix milliseconds. Saved searches and alert settings remain local.
 - `POST /import-resume` accepts reviewed PDF text in `text` up to 24,000 UTF-16 units. This operation requires Anthropic and may include contact details.
 - `POST /interview` takes the same input as Match and returns five questions with preparation tips.
+- `POST /interview-review` accepts `jobID`, an empty `items` array and exactly five `answers` records. Each record contains a distinct `question` up to 600 UTF-16 units and a nonempty `answer` up to 1,200 units. Private postings require `privateJob`. The response contains one observation and suggestion per question in order, and the remaining review allowance. The request sends no profile items. Avoid logging questions, answers or provider responses.
 
 ## AI usage limits
 
@@ -119,9 +120,14 @@ Run migration 0002 before serving AI requests. PostgreSQL keeps one counter per 
 | `POST /generate-resume` | 3 | 30 | First day of each month |
 | `POST /import-resume` | 3 | 30 | First day of each month |
 | `POST /interview` | 3 | 30 | First day of each month |
+| `POST /interview-review` | 3 | 30 | First day of each month |
 
 The client sends a signed StoreKit transaction in `X-Apple-Transaction`. The API verifies the signature, app, product, account token and active subscription with Apple. Each operation has one usage counter shared across plan changes. See [release setup](../RELEASE.md) for configuration.
 
 The server reserves a slot atomically before calling the model and releases it on model errors and empty results. A process crash during inference can leave a reservation counted until reset. Nonempty results include a `usage` object with `limit`, `remaining` and an ISO 8601 `resetsAt`. Exhausted allowances return HTTP 429 with `error: "usage_limit"`, `usage` and, except for PDF import, a `Retry-After` header in seconds. A busy model returns `generation_busy` separately.
 
 Set `NODE_ENV=production` and `DATABASE_URL` on the server. In production, AI requests fail closed without a database. Local development without PostgreSQL uses per-process counters that reset on restart.
+
+## Private jobs
+
+The authenticated match, resume and interview endpoints also accept `jobID` in the form `private:<UUID>` with a `privateJob` object containing `title` and `description`. The limits are 180 and 6,200 UTF-16 units respectively. The API skips listing lookup and applies the same model validation and quotas. It never fetches a user-supplied URL or publishes the job to the feed. A private entry is included in the owner's profile snapshot when they use Cloud Sync.
