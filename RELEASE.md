@@ -18,3 +18,29 @@
 - Configure `APPLE_APP_ID` (numeric), `APPLE_ISSUER_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` on the API. Use `APPLE_SANDBOX=1` on an isolated sandbox server. Production verification is the default. Keep private keys out of Xcode and Git.
 - Verify purchase, restore, renewal, expiry, refund and account switching against the sandbox before enabling sales. Check limits through the API.
 - Archive the shared `Teczka` scheme for a generic iOS device. Validate the signed archive in Organizer before uploading to App Store Connect. An unsigned build only checks compilation and packaging.
+
+## Share extension
+
+Sign both `pl.teczka.app` and `pl.teczka.app.share` with the same team. Enable the `group.pl.teczka.app` App Group on both identifiers. Test the Safari share sheet with a link, return to RoleStitch, review the draft and verify that it appears only in Saved. Deploy the API version supporting `privateJob` before using AI on these entries.
+
+## Candidate tools
+
+- In My Resume, open Resume Score before and after editing a fictional profile. Check that the sample profile earns no points and that unknown JSON Resume fields survive export.
+- Save two jobs and compare them. Follow a public company, enable alerts explicitly and confirm that unfollowing preserves custom searches. Check For You with and without a personal profile.
+- In Saved, check application stage counts. Use two saved matches with a shared unsupported topic, edit a relevant profile item and verify that stale results disappear.
+- Open a saved application and use Add Interview to Calendar. Cancel and confirm no event was added. Save a separate test event on a test calendar and remove it afterward.
+- Deploy the API version containing POST /interview-review before testing AI reviews. Practice five standard questions as a guest. With a test account, submit fictional answers after explicit confirmation and confirm that one successful batch uses one review. Test retry, monthly limits, and back navigation.
+- Sign the app, share extension and widget (pl.teczka.app.tracker) with the same App Group. Try both widget sizes on a physical device. Enable counts under Data & Privacy, verify changes after tracking jobs, switch accounts, then turn counts off. Check that tapping the widget opens Saved. WidgetKit may defer refreshes.
+
+## Archive checks
+
+Build an unsigned archive for structural checks on a Mac with Xcode.
+
+```sh
+xcodebuild -project Teczka.xcodeproj -scheme Teczka -configuration Release \
+  -destination 'generic/platform=iOS' -derivedDataPath DerivedData \
+  -archivePath "$PWD/DerivedData/RoleStitch-local.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+python3 scripts/check-archive.py DerivedData/RoleStitch-local.xcarchive
+```
+
+For a signed distribution candidate, run the script with the signed archive path and `--signed` to check signatures, App Group entitlements and the live Clerk key prefix. Verify the matching Clerk backend and complete validation in Organizer before upload.

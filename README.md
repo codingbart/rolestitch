@@ -13,18 +13,27 @@ RoleStitch is a native iOS app for a job search. It gathers openings from public
 ## What it does
 
 - **Jobs.** One feed from 29 public boards on Greenhouse, Lever, Ashby and SmartRecruiters, with filters for region, field, technology role, experience, work mode, date and company. Saved searches can send alerts.
+- **For You.** Switch from Latest in Jobs to rank each batch of 30 results on device. Job titles are compared with your own profile headline, past roles, skills and saved titles. Saved companies also influence the order. The demo profile is ignored.
+- **Insights.** Open the chart in Saved for current application stages and requirements without supporting evidence in saved AI matches for your current profile. Recurring topics count selected keywords once per posting across at least two saved jobs. Neither feature consumes AI credits.
+- **Private jobs.** Tap + in Jobs or Saved to add an HTTPS bookmark or your own description. In Safari, use Share → RoleStitch and open the app to review the draft. The app never downloads the linked page. Add your own requirements to enable AI tools.
 - **AI Match.** Compares your profile with a posting and shows which requirements it supports, each with a quote from the posting and the matching profile item.
 - **Tailored resumes.** Selects the relevant parts of your career profile for a job, lets you edit the result and exports it as a PDF.
 - **Application tracker.** Tracks the stage, notes, the resume you sent and interview reminders for every saved job.
-- **Interview Prep.** Five practice questions based on the job and your experience.
+- **Interview Prep.** Practice five standard questions for free or generate tailored questions. Review and edit your answers before choosing whether to send them for AI feedback. Leaving the practice screen clears the answers.
+- **Resume Score.** A local checklist gives up to 100 points for profile completeness and shows how to fill in missing details. No AI request is made.
+- **Company follows.** Follow a company from a public listing. Open Filters to see the saved search or use the bell to enable alerts.
+- **Compare Saved Jobs.** With two or more saved jobs, compare location, work mode, experience, status and existing match scores.
+- **Calendar and widget.** Open a saved application to add an interview through the system calendar editor. Enable widget counts in My Resume → Data & Privacy to show tracked application totals on the Home Screen. The setting applies to the device and follows the active account or guest.
 - **Career profile.** Created by hand or imported from a PDF. Resumes are stored as [JSON Resume](https://jsonresume.org) documents.
 
-Guests can browse jobs. The AI tools need an account and have Free and Pro allowances.
+Guests can browse jobs and practice standard questions. The AI tools need an account and have Free and Pro allowances.
 
 ## Architecture
 
 ```
 Teczka/   SwiftUI app (iOS 26+)
+Shared/   Local draft queue for the app and share extension
+ShareExtension/   iOS share sheet
 Tests/    iOS unit tests
 api/      Node.js API (TypeScript)
 ```
