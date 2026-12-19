@@ -18,19 +18,23 @@ struct AccountControl: View {
                 Text("Sign-in unavailable").font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .sheet(isPresented: $showsAuth) {
-            AuthView()
-                .clerkAppIconView {
-                    Image("RoleStitchMark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 112, height: 112)
-                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                        .padding(.bottom, 10)
-                        .accessibilityHidden(true)
-                }
-                .tint(Palette.lime)
-                .preferredColorScheme(.dark)
-        }
+        .sheet(isPresented: $showsAuth) { SignInSheet() }
+    }
+}
+
+struct SignInSheet: View {
+    var body: some View {
+        AuthView()
+            .clerkAppIconView {
+                Image("RoleStitchMark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 112, height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .padding(.bottom, 10)
+                    .accessibilityHidden(true)
+            }
+            .tint(Palette.lime)
+            .preferredColorScheme(.dark)
     }
 }

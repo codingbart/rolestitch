@@ -11,8 +11,13 @@ struct OnboardingView: View {
     @Environment(TeczkaStore.self) private var store
     @State private var mode: JobFilters.Mode?
     @State private var level: JobFilters.Level?
-    @State private var importing = false
-    @State private var editing = false
+    @State private var profileSheet: ProfileSheet?
+
+    private enum ProfileSheet: String, Identifiable {
+        case signIn, importPDF, edit
+        var id: String { rawValue }
+    }
+
     @State private var forward = true
     @State private var specialties: Set<JobSpecialty>
     @State private var region: JobRegion
@@ -64,8 +69,13 @@ struct OnboardingView: View {
                 level = defaults.string(forKey: "onboarding.draft.level").flatMap(JobFilters.Level.init)
             }
         }
-        .sheet(isPresented: $importing) { PDFImportView() }
-        .sheet(isPresented: $editing) { ResumeEditorView(document: store.usesDemoResume ? nil : store.resume) }
+        .sheet(item: $profileSheet) { sheet in
+            switch sheet {
+            case .signIn: SignInSheet()
+            case .importPDF: PDFImportView()
+            case .edit: ResumeEditorView(document: store.usesDemoResume ? nil : store.resume)
+            }
+        }
         .safeAreaInset(edge: .bottom) { actions }
         // The bottom button outlives each step, so VoiceOver would stay on it.
         .onChange(of: step) { titleFocused = true }
@@ -222,14 +232,18 @@ struct OnboardingView: View {
                     Text("Sign in now or later to use AI Match and tailored resumes. Browsing jobs works without an account.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    AccountControl().buttonStyle(.glass)
+                    Button("Sign In", systemImage: "person.crop.circle") {
+                        profileSheet = .signIn
+                    }
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
                 .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22))
             }
-            Button("Import PDF", systemImage: "doc.richtext") { importing = true }.buttonStyle(.glass)
-            Button("Enter manually", systemImage: "pencil") { editing = true }.buttonStyle(.glass)
+            Button("Import PDF", systemImage: "doc.richtext") { profileSheet = .importPDF }.buttonStyle(.glass)
+            Button("Enter manually", systemImage: "pencil") { profileSheet = .edit }.buttonStyle(.glass)
             if clerk?.user == nil {
                 Text("Guest profiles stay on this device and are separate from signed-in accounts.")
                     .foregroundStyle(.secondary).font(.footnote)
